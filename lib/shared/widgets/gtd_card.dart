@@ -35,10 +35,7 @@ class GtdCard extends StatelessWidget {
         borderRadius: AppRadius.borderMd,
         side: BorderSide(color: borderColor, width: 1),
       ),
-      child: Padding(
-        padding: padding,
-        child: child,
-      ),
+      child: Padding(padding: padding, child: child),
     );
 
     if (onTap != null) {

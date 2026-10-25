@@ -7,8 +7,8 @@ void main() {
     await tester.pumpWidget(const GTDLogisticsApp());
     await tester.pump();
 
-    // Verify initial splash screen renders GTD LOGISTICS logo title
-    expect(find.text('GTD LOGISTICS'), findsOneWidget);
-    expect(find.text('ENTERPRISE LOGISTICS CLIENT'), findsOneWidget);
+    // Verify initial splash screen renders Global Trans Djaya title
+    expect(find.text('Global Trans Djaya'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
   });
 }

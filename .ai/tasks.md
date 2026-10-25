@@ -43,11 +43,20 @@ Phase 1: Foundation Setup  ──▶  Phase 2: Auth UI  ──▶  Phase 3: Main
 
 ## Phase 3 — Main Application UI & Mock Repositories
 
-- [ ] **Dashboard Module** (`lib/features/dashboard/`):
-  - [ ] Summary Banner & Shift status UI
-  - [ ] Shipment & Delivery metrics cards
-  - [ ] Recent Activity Feed list & item widgets
-  - [ ] `MockDashboardRepository` & Dashboard Riverpod state
+- [x] **Dashboard Module** (`lib/features/dashboard/`):
+  - [x] Summary Banner & Shift status UI (`dashboard_screen.dart` - Navy header & mock user avatar)
+  - [x] Shipment & Delivery metrics cards (`GtdCard` overview grid & status breakdown)
+  - [x] Recent Activity Feed list & item widgets (`GtdStatusBadge` items)
+  - [x] **Assignment Module (Phase 4A)** (`lib/features/assignments/`):
+  - [x] Assignment List Screen / Buat Laporan UI (`assignment_list_screen.dart`)
+  - [x] Operational Assignment Card & Activity Item (`AssignmentCard` & `AssignmentActivityItem`)
+  - [x] `MockAssignmentRepository` & Riverpod state (`assignmentListProvider`)
+- [x] **Activity Report Module (Phase 4B)** (`lib/features/reports/`):
+  - [x] Activity Report Form Screen (`activity_report_screen.dart`)
+  - [x] Report Camera UI Simulation Screen (`report_camera_screen.dart`)
+  - [x] Report Success Screen (`report_success_screen.dart`)
+  - [x] Photo & Form Section Widgets (`ReportPhotoSection` & `ReportFormSection`)
+  - [x] `MockReportRepository` & Riverpod state (`reportDraftProvider` & `reportSubmissionNotifierProvider`)
 - [ ] **Shipment Module** (`lib/features/shipment/`):
   - [ ] Shipment List Screen with search bar & status filter chips
   - [ ] Shipment Card item widget
@@ -59,10 +68,11 @@ Phase 1: Foundation Setup  ──▶  Phase 2: Auth UI  ──▶  Phase 3: Main
   - [ ] Update Delivery Status Sheet / Modal
   - [ ] Proof of Delivery (POD) UI placeholder (Recipient name, Signature placeholder, Photo placeholder)
   - [ ] `DeliveryRepository` interface & `MockDeliveryRepository`
-- [ ] **Profile Module** (`lib/features/profile/`):
-  - [ ] Profile Screen UI (User details, Vehicle info, Employee ID)
-  - [ ] Account Settings Screen UI (Theme toggle, Language selector placeholder)
-  - [ ] Logout confirmation dialog
+- [x] **Profile Module (Phase 5)** (`lib/features/profile/`):
+  - [x] Profile Screen UI (`profile_screen.dart` - User details, Operational info, Account actions)
+  - [x] Account Settings Screen UI (`settings_screen.dart` - Appearance preferences, App info tiles)
+  - [x] Logout confirmation dialog (`logout_dialog.dart`)
+  - [x] `MockProfileRepository` & Profile Riverpod state (`profileProvider` & `logoutNotifierProvider`)
 
 ---
 

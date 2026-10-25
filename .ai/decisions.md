@@ -99,3 +99,24 @@ This file records all key technical decisions made for **GTD Logistics Mobile Ap
 * **Status**: `ACCEPTED`
 * **Decision**: Implement `SplashScreen` and `LoginScreen` reusing shared GTD components (`GtdButton`, `GtdTextField`, `GtdCard`). Login state is driven by Riverpod `LoginNotifier` (`AsyncValue<bool?>`) interacting with `AuthRepository` interface and `MockAuthRepository`. No `isAuthenticated()` method, token persistence, or fake Sanctum response schemas are created until the Laravel API contract is published.
 * **Rationale**: Maintains clean presentation/API boundaries so real authentication can be connected in Phase 4 without modifying UI widgets or screens.
+
+---
+
+### ADR-015: Dashboard Module Architecture & Scannable Metrics Layout
+* **Status**: `ACCEPTED`
+* **Decision**: Implement `DashboardScreen` under `lib/features/dashboard/` using abstract `DashboardRepository` interface, `MockDashboardRepository`, and Riverpod providers (`dashboardSummaryProvider`, `recentActivitiesProvider`). User greeting name ("Operational Team") and metrics are provisional presentation concepts. Layout prioritizes scannability over metric clutter, and no bottom navigation shell is created until all primary feature screens are defined.
+* **Rationale**: Preserves UI scannability, prevents premature navigation locking, and guarantees clean swap to real Laravel API data in Phase 4 without UI rewrites.
+
+---
+
+### ADR-016: Operational Assignment & Activity Reporting Workflow Architecture
+* **Status**: `ACCEPTED`
+* **Decision**: Implement Phase 4A Assignment List / "Buat Laporan" under `lib/features/assignments/` using pure Dart domain entities (`Assignment`, `AssignmentActivity`), abstract `AssignmentRepository`, and `MockAssignmentRepository` (simulated 600ms latency). Tapping primary action ("Lapor Unloading") prepares the workflow context for Phase 4B Activity Report Form without creating premature Dio or Laravel REST API calls.
+* **Rationale**: Establishes clean operational assignment workflow presentation while isolating data sources, enabling zero-UI-rewrite swap when Laravel REST API is published.
+
+---
+
+### ADR-017: Activity Report UI Workflow & Mock Submission Architecture
+* **Status**: `ACCEPTED`
+* **Decision**: Implement Phase 4B Activity Report workflow under `lib/features/reports/` using `ActivityReportScreen`, `ReportCameraScreen`, `ReportSuccessScreen`, and `MockReportRepository` (simulated 600ms latency). Dual parameters (`:assignmentId` and `:activityId`) are preserved across all report sub-routes. Camera screen is a simulated UI prototype producing a local mock image reference without adding native camera plugins. Submission updates local Riverpod state and navigates to `ReportSuccessScreen`.
+* **Rationale**: Guarantees complete end-to-end prototype user experience while maintaining zero coupling to backend upload endpoints or Dio HTTP clients.

@@ -6,14 +6,19 @@ import '../../core/theme/app_colors.dart';
 
 /// Minimal foundation placeholder screen to verify Theme, Router, and Riverpod setup.
 class FoundationPlaceholderScreen extends ConsumerWidget {
-  const FoundationPlaceholderScreen({super.key});
+  const FoundationPlaceholderScreen({
+    super.key,
+    this.title = AppConstants.appName,
+    this.icon = Icons.local_shipping_rounded,
+  });
+
+  final String title;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConstants.appName),
-      ),
+      appBar: AppBar(title: Text(title)),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppConstants.paddingMd),
@@ -21,20 +26,16 @@ class FoundationPlaceholderScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(
-                Icons.local_shipping_rounded,
-                size: 64,
-                color: AppColors.primary,
-              ),
+              Icon(icon, size: 64, color: AppColors.primary),
               const SizedBox(height: AppConstants.paddingMd),
               Text(
-                AppConstants.appName,
+                title,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: AppConstants.paddingSm),
               Text(
-                'Flutter Application Foundation Initialized',
+                'Module Under Development (Mock Data Phase)',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -56,16 +57,15 @@ class FoundationPlaceholderScreen extends ConsumerWidget {
                           ),
                           const SizedBox(width: AppConstants.paddingSm),
                           Text(
-                            'Status: Core Foundation Active',
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            'Status: Screen Ready for Phase 4',
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
                       const SizedBox(height: AppConstants.paddingSm),
                       Text(
-                        'Riverpod ProviderScope, GoRouter, GTD Brand Theme (#1C2D44 & #F8C944) and Plus Jakarta Sans are active.',
+                        'UI layout, design system components, and Riverpod state readiness enabled.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ],

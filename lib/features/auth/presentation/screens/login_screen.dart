@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/gtd_box_icon.dart';
 import '../../../../shared/widgets/gtd_button.dart';
 import '../../../../shared/widgets/gtd_card.dart';
 import '../../../../shared/widgets/gtd_text_field.dart';
 import '../providers/auth_providers.dart';
 
-/// Professional Login Screen for GTD Logistics Mobile App.
+/// Professional Login Screen matching GTD reference design layout.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -24,6 +24,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _rememberMe = false;
 
   @override
   void dispose() {
@@ -39,7 +40,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submitForm() async {
-    // Hide keyboard
     FocusScope.of(context).unfocus();
 
     if (!_formKey.currentState!.validate()) {
@@ -52,11 +52,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final password = _passwordController.text.trim();
 
     await ref.read(loginNotifierProvider.notifier).login(username, password);
+
+    if (mounted) {
+      final state = ref.read(loginNotifierProvider);
+      if (state.hasValue && state.value == true) {
+        final redirect = GoRouterState.of(
+          context,
+        ).uri.queryParameters['redirect'];
+        if (redirect != null &&
+            redirect.isNotEmpty &&
+            redirect != '/' &&
+            redirect != '/login') {
+          context.go(redirect);
+        } else {
+          context.go('/dashboard');
+        }
+      }
+    }
   }
 
   String? _validateUsername(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Username or Email is required';
+      return 'Email or Username is required';
     }
     if (value.contains('@') && !value.contains('.')) {
       return 'Please enter a valid email address';
@@ -80,18 +97,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = loginState.isLoading;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.primary,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: AppSpacing.paddingLg,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - (AppSpacing.lg * 2),
+        bottom: false,
+        child: Column(
+          children: [
+            // Top Deep Navy Header Section with 3D Cargo Box Icon
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: const [
+                  SizedBox(height: AppSpacing.md),
+                  GtdBoxIcon(size: 64, color: AppColors.surface),
+                  SizedBox(height: AppSpacing.md),
+                ],
+              ),
+            ),
+
+            // White Curved Sheet Container
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(28),
+                    topRight: Radius.circular(28),
+                  ),
                 ),
-                child: IntrinsicHeight(
+                child: SingleChildScrollView(
+                  padding: AppSpacing.paddingLg,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   child: Form(
                     key: _formKey,
                     child: Column(
@@ -99,55 +137,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       children: [
                         const SizedBox(height: AppSpacing.md),
 
-                        // Header Branding & Logo
-                        Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: AppRadius.borderSm,
-                              ),
-                              child: const Icon(
-                                Icons.local_shipping_rounded,
-                                color: AppColors.secondary,
-                                size: 26,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm + 4),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  AppConstants.appName,
-                                  style: AppTypography.headlineMedium.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                                Text(
-                                  'Operations Client',
-                                  style: AppTypography.labelSmall,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: AppSpacing.xl),
-
-                        // Title Banner
+                        // Title
                         Text(
                           'Welcome Back',
+                          textAlign: TextAlign.center,
                           style: AppTypography.displayLarge.copyWith(
-                            fontSize: 28,
+                            fontSize: 26,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
+
                         const SizedBox(height: AppSpacing.xs),
+
+                        // Subtitle
                         Text(
-                          'Sign in to manage logistics, shipments, and field operations.',
-                          style: AppTypography.bodyMedium,
+                          'Continue your smart harvest journey with GTD Logistics.',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 13,
+                          ),
                         ),
 
                         const SizedBox(height: AppSpacing.lg),
@@ -156,7 +166,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         if (loginState.hasError) ...[
                           GtdCard(
                             color: AppColors.statusError.withValues(alpha: 0.1),
-                            borderColor: AppColors.statusError.withValues(alpha: 0.3),
+                            borderColor: AppColors.statusError.withValues(
+                              alpha: 0.3,
+                            ),
                             padding: AppSpacing.paddingMd,
                             child: Row(
                               children: [
@@ -184,8 +196,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Success Banner (Simulated UX success)
                         if (loginState.value == true) ...[
                           GtdCard(
-                            color: AppColors.statusSuccess.withValues(alpha: 0.1),
-                            borderColor: AppColors.statusSuccess.withValues(alpha: 0.3),
+                            color: AppColors.statusSuccess.withValues(
+                              alpha: 0.1,
+                            ),
+                            borderColor: AppColors.statusSuccess.withValues(
+                              alpha: 0.3,
+                            ),
                             padding: AppSpacing.paddingMd,
                             child: Row(
                               children: [
@@ -199,7 +215,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   child: Text(
                                     'Login successful! (Simulated UI State)',
                                     style: AppTypography.bodyMedium.copyWith(
-                                      color: const Color(0xFF047857),
+                                      color: AppColors.statusSuccess,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -210,91 +226,127 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: AppSpacing.md),
                         ],
 
-                        // Form Container Card
-                        GtdCard(
-                          padding: AppSpacing.paddingMd,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Username Field
-                              GtdTextField(
-                                label: 'Username or Email',
-                                hint: 'Enter your ID or email address',
-                                controller: _usernameController,
-                                keyboardType: TextInputType.emailAddress,
-                                enabled: !isLoading,
-                                prefixIcon: const Icon(
-                                  Icons.person_outline_rounded,
-                                  color: AppColors.textSecondary,
-                                  size: 20,
-                                ),
-                                validator: _validateUsername,
-                              ),
-
-                              const SizedBox(height: AppSpacing.md),
-
-                              // Password Field
-                              GtdTextField(
-                                label: 'Password',
-                                hint: 'Enter your password',
-                                controller: _passwordController,
-                                obscureText: _obscurePassword,
-                                enabled: !isLoading,
-                                prefixIcon: const Icon(
-                                  Icons.lock_outline_rounded,
-                                  color: AppColors.textSecondary,
-                                  size: 20,
-                                ),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscurePassword
-                                        ? Icons.visibility_off_outlined
-                                        : Icons.visibility_outlined,
-                                    color: AppColors.textSecondary,
-                                    size: 20,
-                                  ),
-                                  onPressed: _togglePasswordVisibility,
-                                  tooltip: _obscurePassword
-                                      ? 'Show Password'
-                                      : 'Hide Password',
-                                ),
-                                validator: _validatePassword,
-                              ),
-
-                              const SizedBox(height: AppSpacing.lg),
-
-                              // Submit Button
-                              GtdButton(
-                                label: 'Sign In',
-                                isLoading: isLoading,
-                                onPressed: isLoading ? null : _submitForm,
-                                icon: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 20,
-                                ),
-                              ),
-                            ],
-                          ),
+                        // Email / Username Field
+                        GtdTextField(
+                          hint: 'Enter Email',
+                          controller: _usernameController,
+                          keyboardType: TextInputType.emailAddress,
+                          enabled: !isLoading,
+                          validator: _validateUsername,
                         ),
 
-                        const Spacer(),
+                        const SizedBox(height: AppSpacing.md),
+
+                        // Password Field
+                        GtdTextField(
+                          hint: 'Password',
+                          controller: _passwordController,
+                          obscureText: _obscurePassword,
+                          enabled: !isLoading,
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                            onPressed: _togglePasswordVisibility,
+                          ),
+                          validator: _validatePassword,
+                        ),
+
+                        const SizedBox(height: AppSpacing.sm),
+
+                        // Options Row (Remember Me Checkbox & Forgot Password)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Checkbox(
+                                  value: _rememberMe,
+                                  onChanged: (val) {
+                                    setState(() {
+                                      _rememberMe = val ?? false;
+                                    });
+                                  },
+                                  activeColor: AppColors.primary,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                Text(
+                                  'Remember me',
+                                  style: AppTypography.labelSmall.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                // Forgot password handler placeholder
+                              },
+                              style: TextButton.styleFrom(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Forgot Password',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
 
                         const SizedBox(height: AppSpacing.lg),
 
-                        // Footer Note
-                        Center(
-                          child: Text(
-                            'GTD Logistics Operations System',
-                            style: AppTypography.labelSmall,
-                          ),
+                        // Primary Action Button ("Sign in")
+                        GtdButton(
+                          label: 'Sign in',
+                          isLoading: isLoading,
+                          onPressed: isLoading ? null : _submitForm,
                         ),
+
+                        const SizedBox(height: AppSpacing.lg),
+
+                        // Footer Link (Don't have an account? Register)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Don't have an account? ",
+                              style: AppTypography.labelSmall,
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                // Register handler placeholder
+                              },
+                              child: Text(
+                                'Register',
+                                style: AppTypography.labelSmall.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: AppSpacing.md),
                       ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

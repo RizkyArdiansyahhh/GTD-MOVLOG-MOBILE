@@ -15,13 +15,14 @@ abstract class AppTheme {
       brightness: Brightness.light,
     );
 
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme).copyWith(
-      displayLarge: AppTypography.displayLarge,
-      headlineMedium: AppTypography.headlineMedium,
-      bodyLarge: AppTypography.bodyLarge,
-      bodyMedium: AppTypography.bodyMedium,
-      labelSmall: AppTypography.labelSmall,
-    );
+    final textTheme = GoogleFonts.plusJakartaSansTextTheme(baseTheme.textTheme)
+        .copyWith(
+          displayLarge: AppTypography.displayLarge,
+          headlineMedium: AppTypography.headlineMedium,
+          bodyLarge: AppTypography.bodyLarge,
+          bodyMedium: AppTypography.bodyMedium,
+          labelSmall: AppTypography.labelSmall,
+        );
 
     final colorScheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
@@ -41,7 +42,9 @@ abstract class AppTheme {
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTypography.headlineMedium.copyWith(color: Colors.white),
+        titleTextStyle: AppTypography.headlineMedium.copyWith(
+          color: Colors.white,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -52,9 +55,7 @@ abstract class AppTheme {
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.borderSm,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
           textStyle: AppTypography.buttonText,
         ),
       ),

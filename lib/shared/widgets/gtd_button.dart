@@ -6,12 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 
 /// Button visual variants for GTD UI Kit.
-enum GtdButtonVariant {
-  primary,
-  secondary,
-  outline,
-  text,
-}
+enum GtdButtonVariant { primary, secondary, outline, text }
 
 /// Reusable action button component for GTD Logistics App.
 class GtdButton extends StatelessWidget {
@@ -81,9 +76,7 @@ class GtdButton extends StatelessWidget {
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.primary,
             side: BorderSide(
-              color: _isDisabled
-                  ? AppColors.border
-                  : AppColors.primary,
+              color: _isDisabled ? AppColors.border : AppColors.primary,
               width: 1.5,
             ),
             shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),

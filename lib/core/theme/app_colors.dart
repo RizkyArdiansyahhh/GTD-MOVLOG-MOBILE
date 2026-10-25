@@ -17,8 +17,8 @@ abstract class AppColors {
   /// Surface background for cards and dialogs
   static const Color surface = Color(0xFFFFFFFF);
 
-  /// Main screen background color (Slate 50)
-  static const Color background = Color(0xFFF8FAFC);
+  /// Main screen background color (Slate 100 for crisp card contrast)
+  static const Color background = Color(0xFFF1F5F9);
 
   /// High-emphasis text color (Slate 900 / GTD Navy)
   static const Color textPrimary = Color(0xFF1C2D44);

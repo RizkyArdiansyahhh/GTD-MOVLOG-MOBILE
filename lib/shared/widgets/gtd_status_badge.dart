@@ -14,6 +14,8 @@ class GtdStatusBadge extends StatelessWidget {
     this.label,
     this.backgroundColor,
     this.textColor,
+    this.fontSize,
+    this.padding,
   });
 
   /// Status identifier (e.g. 'pending', 'assigned', 'in_transit', 'delivered', 'cancelled', 'failed')
@@ -28,6 +30,12 @@ class GtdStatusBadge extends StatelessWidget {
   /// Custom text color override
   final Color? textColor;
 
+  /// Custom font size (defaults to 12 if null)
+  final double? fontSize;
+
+  /// Custom padding override
+  final EdgeInsetsGeometry? padding;
+
   @override
   Widget build(BuildContext context) {
     final effectiveLabel = label ?? _formatStatusLabel(status);
@@ -35,10 +43,12 @@ class GtdStatusBadge extends StatelessWidget {
     final effectiveFgColor = textColor ?? _getTextColor(status);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm + 2,
-        vertical: AppSpacing.xs,
-      ),
+      padding:
+          padding ??
+          const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm + 2,
+            vertical: AppSpacing.xs,
+          ),
       decoration: BoxDecoration(
         color: effectiveBgColor,
         borderRadius: AppRadius.borderPill,
@@ -58,6 +68,7 @@ class GtdStatusBadge extends StatelessWidget {
           Text(
             effectiveLabel,
             style: AppTypography.labelSmall.copyWith(
+              fontSize: fontSize ?? 12,
               color: effectiveFgColor,
               fontWeight: FontWeight.w600,
             ),
@@ -111,14 +122,14 @@ class GtdStatusBadge extends StatelessWidget {
   static Color _getTextColor(String status) {
     switch (status.toLowerCase().replaceAll('-', '_')) {
       case 'pending':
-        return const Color(0xFFB45309); // Darker amber for contrast
+        return AppColors.secondaryVariant;
       case 'assigned':
         return AppColors.primary;
       case 'in_transit':
       case 'intransit':
-        return const Color(0xFF1D4ED8); // Darker blue for contrast
+        return AppColors.statusInTransit;
       case 'delivered':
-        return const Color(0xFF047857); // Darker emerald for contrast
+        return AppColors.statusSuccess;
       case 'cancelled':
       case 'canceled':
       case 'failed':

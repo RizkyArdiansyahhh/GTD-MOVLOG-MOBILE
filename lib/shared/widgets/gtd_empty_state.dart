@@ -53,11 +53,7 @@ class GtdEmptyState extends StatelessWidget {
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: AppSpacing.lg),
-              GtdButton(
-                label: actionLabel!,
-                onPressed: onAction,
-                width: 200,
-              ),
+              GtdButton(label: actionLabel!, onPressed: onAction, width: 200),
             ],
           ],
         ),
