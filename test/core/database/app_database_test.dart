@@ -23,9 +23,9 @@ void main() {
 
   group('Phase 5K.3: Drift Local Database & Schema Tests', () {
     test(
-      '1 & 2: Database opens successfully and schema initializes at version 7',
+      '1 & 2: Database opens successfully and schema initializes at version 8',
       () async {
-        expect(db.schemaVersion, equals(7));
+        expect(db.schemaVersion, equals(8));
         final sessions = await db.shippingSessionsDao.getAllSessions();
         expect(sessions, isEmpty);
       },
@@ -832,12 +832,12 @@ void main() {
           },
         );
 
-        // Open database using AppDatabase which has schemaVersion 7
+        // Open database using AppDatabase which has schemaVersion 8
         final upgradedDb = AppDatabase(rawDb);
 
         // Accessing the table triggers migration execution
         final reports = await upgradedDb.select(upgradedDb.reportsTable).get();
-        expect(upgradedDb.schemaVersion, equals(7));
+        expect(upgradedDb.schemaVersion, equals(8));
         expect(reports.length, equals(1));
 
         final legacyReport = reports.first;

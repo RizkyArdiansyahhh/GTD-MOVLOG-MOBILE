@@ -6895,6 +6895,1538 @@ class MasterEntitiesTableCompanion
   }
 }
 
+class $PackingListItemsTableTable extends PackingListItemsTable
+    with TableInfo<$PackingListItemsTableTable, PackingListItemsTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PackingListItemsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shippingSessionIdMeta = const VerificationMeta(
+    'shippingSessionId',
+  );
+  @override
+  late final GeneratedColumn<String> shippingSessionId =
+      GeneratedColumn<String>(
+        'shipping_session_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _sourceDocumentIdMeta = const VerificationMeta(
+    'sourceDocumentId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceDocumentId = GeneratedColumn<String>(
+    'source_document_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lineNoMeta = const VerificationMeta('lineNo');
+  @override
+  late final GeneratedColumn<int> lineNo = GeneratedColumn<int>(
+    'line_no',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemNameMeta = const VerificationMeta(
+    'itemName',
+  );
+  @override
+  late final GeneratedColumn<String> itemName = GeneratedColumn<String>(
+    'item_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalQuantityMeta = const VerificationMeta(
+    'totalQuantity',
+  );
+  @override
+  late final GeneratedColumn<double> totalQuantity = GeneratedColumn<double>(
+    'total_quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('UNIT'),
+  );
+  static const VerificationMeta _measureTypeMeta = const VerificationMeta(
+    'measureType',
+  );
+  @override
+  late final GeneratedColumn<String> measureType = GeneratedColumn<String>(
+    'measure_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('COUNT'),
+  );
+  static const VerificationMeta _isActiveMeta = const VerificationMeta(
+    'isActive',
+  );
+  @override
+  late final GeneratedColumn<bool> isActive = GeneratedColumn<bool>(
+    'is_active',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_active" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    shippingSessionId,
+    sourceDocumentId,
+    lineNo,
+    itemName,
+    totalQuantity,
+    unit,
+    measureType,
+    isActive,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'packing_list_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PackingListItemsTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('shipping_session_id')) {
+      context.handle(
+        _shippingSessionIdMeta,
+        shippingSessionId.isAcceptableOrUnknown(
+          data['shipping_session_id']!,
+          _shippingSessionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_shippingSessionIdMeta);
+    }
+    if (data.containsKey('source_document_id')) {
+      context.handle(
+        _sourceDocumentIdMeta,
+        sourceDocumentId.isAcceptableOrUnknown(
+          data['source_document_id']!,
+          _sourceDocumentIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('line_no')) {
+      context.handle(
+        _lineNoMeta,
+        lineNo.isAcceptableOrUnknown(data['line_no']!, _lineNoMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_lineNoMeta);
+    }
+    if (data.containsKey('item_name')) {
+      context.handle(
+        _itemNameMeta,
+        itemName.isAcceptableOrUnknown(data['item_name']!, _itemNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemNameMeta);
+    }
+    if (data.containsKey('total_quantity')) {
+      context.handle(
+        _totalQuantityMeta,
+        totalQuantity.isAcceptableOrUnknown(
+          data['total_quantity']!,
+          _totalQuantityMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_totalQuantityMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    }
+    if (data.containsKey('measure_type')) {
+      context.handle(
+        _measureTypeMeta,
+        measureType.isAcceptableOrUnknown(
+          data['measure_type']!,
+          _measureTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_active')) {
+      context.handle(
+        _isActiveMeta,
+        isActive.isAcceptableOrUnknown(data['is_active']!, _isActiveMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {shippingSessionId, lineNo},
+  ];
+  @override
+  PackingListItemsTableData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PackingListItemsTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      shippingSessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shipping_session_id'],
+      )!,
+      sourceDocumentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_document_id'],
+      ),
+      lineNo: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}line_no'],
+      )!,
+      itemName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_name'],
+      )!,
+      totalQuantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}total_quantity'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      measureType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}measure_type'],
+      )!,
+      isActive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_active'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      ),
+    );
+  }
+
+  @override
+  $PackingListItemsTableTable createAlias(String alias) {
+    return $PackingListItemsTableTable(attachedDatabase, alias);
+  }
+}
+
+class PackingListItemsTableData extends DataClass
+    implements Insertable<PackingListItemsTableData> {
+  final String id;
+  final String shippingSessionId;
+  final String? sourceDocumentId;
+  final int lineNo;
+  final String itemName;
+  final double totalQuantity;
+  final String unit;
+  final String measureType;
+  final bool isActive;
+  final String? updatedAt;
+  const PackingListItemsTableData({
+    required this.id,
+    required this.shippingSessionId,
+    this.sourceDocumentId,
+    required this.lineNo,
+    required this.itemName,
+    required this.totalQuantity,
+    required this.unit,
+    required this.measureType,
+    required this.isActive,
+    this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['shipping_session_id'] = Variable<String>(shippingSessionId);
+    if (!nullToAbsent || sourceDocumentId != null) {
+      map['source_document_id'] = Variable<String>(sourceDocumentId);
+    }
+    map['line_no'] = Variable<int>(lineNo);
+    map['item_name'] = Variable<String>(itemName);
+    map['total_quantity'] = Variable<double>(totalQuantity);
+    map['unit'] = Variable<String>(unit);
+    map['measure_type'] = Variable<String>(measureType);
+    map['is_active'] = Variable<bool>(isActive);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<String>(updatedAt);
+    }
+    return map;
+  }
+
+  PackingListItemsTableCompanion toCompanion(bool nullToAbsent) {
+    return PackingListItemsTableCompanion(
+      id: Value(id),
+      shippingSessionId: Value(shippingSessionId),
+      sourceDocumentId: sourceDocumentId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceDocumentId),
+      lineNo: Value(lineNo),
+      itemName: Value(itemName),
+      totalQuantity: Value(totalQuantity),
+      unit: Value(unit),
+      measureType: Value(measureType),
+      isActive: Value(isActive),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+    );
+  }
+
+  factory PackingListItemsTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PackingListItemsTableData(
+      id: serializer.fromJson<String>(json['id']),
+      shippingSessionId: serializer.fromJson<String>(json['shippingSessionId']),
+      sourceDocumentId: serializer.fromJson<String?>(json['sourceDocumentId']),
+      lineNo: serializer.fromJson<int>(json['lineNo']),
+      itemName: serializer.fromJson<String>(json['itemName']),
+      totalQuantity: serializer.fromJson<double>(json['totalQuantity']),
+      unit: serializer.fromJson<String>(json['unit']),
+      measureType: serializer.fromJson<String>(json['measureType']),
+      isActive: serializer.fromJson<bool>(json['isActive']),
+      updatedAt: serializer.fromJson<String?>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'shippingSessionId': serializer.toJson<String>(shippingSessionId),
+      'sourceDocumentId': serializer.toJson<String?>(sourceDocumentId),
+      'lineNo': serializer.toJson<int>(lineNo),
+      'itemName': serializer.toJson<String>(itemName),
+      'totalQuantity': serializer.toJson<double>(totalQuantity),
+      'unit': serializer.toJson<String>(unit),
+      'measureType': serializer.toJson<String>(measureType),
+      'isActive': serializer.toJson<bool>(isActive),
+      'updatedAt': serializer.toJson<String?>(updatedAt),
+    };
+  }
+
+  PackingListItemsTableData copyWith({
+    String? id,
+    String? shippingSessionId,
+    Value<String?> sourceDocumentId = const Value.absent(),
+    int? lineNo,
+    String? itemName,
+    double? totalQuantity,
+    String? unit,
+    String? measureType,
+    bool? isActive,
+    Value<String?> updatedAt = const Value.absent(),
+  }) => PackingListItemsTableData(
+    id: id ?? this.id,
+    shippingSessionId: shippingSessionId ?? this.shippingSessionId,
+    sourceDocumentId: sourceDocumentId.present
+        ? sourceDocumentId.value
+        : this.sourceDocumentId,
+    lineNo: lineNo ?? this.lineNo,
+    itemName: itemName ?? this.itemName,
+    totalQuantity: totalQuantity ?? this.totalQuantity,
+    unit: unit ?? this.unit,
+    measureType: measureType ?? this.measureType,
+    isActive: isActive ?? this.isActive,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+  );
+  PackingListItemsTableData copyWithCompanion(
+    PackingListItemsTableCompanion data,
+  ) {
+    return PackingListItemsTableData(
+      id: data.id.present ? data.id.value : this.id,
+      shippingSessionId: data.shippingSessionId.present
+          ? data.shippingSessionId.value
+          : this.shippingSessionId,
+      sourceDocumentId: data.sourceDocumentId.present
+          ? data.sourceDocumentId.value
+          : this.sourceDocumentId,
+      lineNo: data.lineNo.present ? data.lineNo.value : this.lineNo,
+      itemName: data.itemName.present ? data.itemName.value : this.itemName,
+      totalQuantity: data.totalQuantity.present
+          ? data.totalQuantity.value
+          : this.totalQuantity,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      measureType: data.measureType.present
+          ? data.measureType.value
+          : this.measureType,
+      isActive: data.isActive.present ? data.isActive.value : this.isActive,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PackingListItemsTableData(')
+          ..write('id: $id, ')
+          ..write('shippingSessionId: $shippingSessionId, ')
+          ..write('sourceDocumentId: $sourceDocumentId, ')
+          ..write('lineNo: $lineNo, ')
+          ..write('itemName: $itemName, ')
+          ..write('totalQuantity: $totalQuantity, ')
+          ..write('unit: $unit, ')
+          ..write('measureType: $measureType, ')
+          ..write('isActive: $isActive, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    shippingSessionId,
+    sourceDocumentId,
+    lineNo,
+    itemName,
+    totalQuantity,
+    unit,
+    measureType,
+    isActive,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PackingListItemsTableData &&
+          other.id == this.id &&
+          other.shippingSessionId == this.shippingSessionId &&
+          other.sourceDocumentId == this.sourceDocumentId &&
+          other.lineNo == this.lineNo &&
+          other.itemName == this.itemName &&
+          other.totalQuantity == this.totalQuantity &&
+          other.unit == this.unit &&
+          other.measureType == this.measureType &&
+          other.isActive == this.isActive &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PackingListItemsTableCompanion
+    extends UpdateCompanion<PackingListItemsTableData> {
+  final Value<String> id;
+  final Value<String> shippingSessionId;
+  final Value<String?> sourceDocumentId;
+  final Value<int> lineNo;
+  final Value<String> itemName;
+  final Value<double> totalQuantity;
+  final Value<String> unit;
+  final Value<String> measureType;
+  final Value<bool> isActive;
+  final Value<String?> updatedAt;
+  final Value<int> rowid;
+  const PackingListItemsTableCompanion({
+    this.id = const Value.absent(),
+    this.shippingSessionId = const Value.absent(),
+    this.sourceDocumentId = const Value.absent(),
+    this.lineNo = const Value.absent(),
+    this.itemName = const Value.absent(),
+    this.totalQuantity = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.measureType = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PackingListItemsTableCompanion.insert({
+    required String id,
+    required String shippingSessionId,
+    this.sourceDocumentId = const Value.absent(),
+    required int lineNo,
+    required String itemName,
+    required double totalQuantity,
+    this.unit = const Value.absent(),
+    this.measureType = const Value.absent(),
+    this.isActive = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       shippingSessionId = Value(shippingSessionId),
+       lineNo = Value(lineNo),
+       itemName = Value(itemName),
+       totalQuantity = Value(totalQuantity);
+  static Insertable<PackingListItemsTableData> custom({
+    Expression<String>? id,
+    Expression<String>? shippingSessionId,
+    Expression<String>? sourceDocumentId,
+    Expression<int>? lineNo,
+    Expression<String>? itemName,
+    Expression<double>? totalQuantity,
+    Expression<String>? unit,
+    Expression<String>? measureType,
+    Expression<bool>? isActive,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (shippingSessionId != null) 'shipping_session_id': shippingSessionId,
+      if (sourceDocumentId != null) 'source_document_id': sourceDocumentId,
+      if (lineNo != null) 'line_no': lineNo,
+      if (itemName != null) 'item_name': itemName,
+      if (totalQuantity != null) 'total_quantity': totalQuantity,
+      if (unit != null) 'unit': unit,
+      if (measureType != null) 'measure_type': measureType,
+      if (isActive != null) 'is_active': isActive,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PackingListItemsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? shippingSessionId,
+    Value<String?>? sourceDocumentId,
+    Value<int>? lineNo,
+    Value<String>? itemName,
+    Value<double>? totalQuantity,
+    Value<String>? unit,
+    Value<String>? measureType,
+    Value<bool>? isActive,
+    Value<String?>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PackingListItemsTableCompanion(
+      id: id ?? this.id,
+      shippingSessionId: shippingSessionId ?? this.shippingSessionId,
+      sourceDocumentId: sourceDocumentId ?? this.sourceDocumentId,
+      lineNo: lineNo ?? this.lineNo,
+      itemName: itemName ?? this.itemName,
+      totalQuantity: totalQuantity ?? this.totalQuantity,
+      unit: unit ?? this.unit,
+      measureType: measureType ?? this.measureType,
+      isActive: isActive ?? this.isActive,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (shippingSessionId.present) {
+      map['shipping_session_id'] = Variable<String>(shippingSessionId.value);
+    }
+    if (sourceDocumentId.present) {
+      map['source_document_id'] = Variable<String>(sourceDocumentId.value);
+    }
+    if (lineNo.present) {
+      map['line_no'] = Variable<int>(lineNo.value);
+    }
+    if (itemName.present) {
+      map['item_name'] = Variable<String>(itemName.value);
+    }
+    if (totalQuantity.present) {
+      map['total_quantity'] = Variable<double>(totalQuantity.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (measureType.present) {
+      map['measure_type'] = Variable<String>(measureType.value);
+    }
+    if (isActive.present) {
+      map['is_active'] = Variable<bool>(isActive.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PackingListItemsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('shippingSessionId: $shippingSessionId, ')
+          ..write('sourceDocumentId: $sourceDocumentId, ')
+          ..write('lineNo: $lineNo, ')
+          ..write('itemName: $itemName, ')
+          ..write('totalQuantity: $totalQuantity, ')
+          ..write('unit: $unit, ')
+          ..write('measureType: $measureType, ')
+          ..write('isActive: $isActive, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $QuantityLogsTableTable extends QuantityLogsTable
+    with TableInfo<$QuantityLogsTableTable, QuantityLogsTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $QuantityLogsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _shippingSessionIdMeta = const VerificationMeta(
+    'shippingSessionId',
+  );
+  @override
+  late final GeneratedColumn<String> shippingSessionId =
+      GeneratedColumn<String>(
+        'shipping_session_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _sessionCheckpointIdMeta =
+      const VerificationMeta('sessionCheckpointId');
+  @override
+  late final GeneratedColumn<String> sessionCheckpointId =
+      GeneratedColumn<String>(
+        'session_checkpoint_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _movementIdMeta = const VerificationMeta(
+    'movementId',
+  );
+  @override
+  late final GeneratedColumn<String> movementId = GeneratedColumn<String>(
+    'movement_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _packingListItemIdMeta = const VerificationMeta(
+    'packingListItemId',
+  );
+  @override
+  late final GeneratedColumn<String> packingListItemId =
+      GeneratedColumn<String>(
+        'packing_list_item_id',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _actionKeyMeta = const VerificationMeta(
+    'actionKey',
+  );
+  @override
+  late final GeneratedColumn<String> actionKey = GeneratedColumn<String>(
+    'action_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityMeta = const VerificationMeta(
+    'quantity',
+  );
+  @override
+  late final GeneratedColumn<double> quantity = GeneratedColumn<double>(
+    'quantity',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _clientEventIdMeta = const VerificationMeta(
+    'clientEventId',
+  );
+  @override
+  late final GeneratedColumn<String> clientEventId = GeneratedColumn<String>(
+    'client_event_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _reportedByMeta = const VerificationMeta(
+    'reportedBy',
+  );
+  @override
+  late final GeneratedColumn<String> reportedBy = GeneratedColumn<String>(
+    'reported_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reportedAtMeta = const VerificationMeta(
+    'reportedAt',
+  );
+  @override
+  late final GeneratedColumn<String> reportedAt = GeneratedColumn<String>(
+    'reported_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _voidedAtMeta = const VerificationMeta(
+    'voidedAt',
+  );
+  @override
+  late final GeneratedColumn<String> voidedAt = GeneratedColumn<String>(
+    'voided_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _voidReasonMeta = const VerificationMeta(
+    'voidReason',
+  );
+  @override
+  late final GeneratedColumn<String> voidReason = GeneratedColumn<String>(
+    'void_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _isPendingSyncMeta = const VerificationMeta(
+    'isPendingSync',
+  );
+  @override
+  late final GeneratedColumn<bool> isPendingSync = GeneratedColumn<bool>(
+    'is_pending_sync',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pending_sync" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    shippingSessionId,
+    sessionCheckpointId,
+    movementId,
+    packingListItemId,
+    reportId,
+    actionKey,
+    quantity,
+    unit,
+    clientEventId,
+    reportedBy,
+    reportedAt,
+    voidedAt,
+    voidReason,
+    isPendingSync,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'quantity_logs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<QuantityLogsTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('shipping_session_id')) {
+      context.handle(
+        _shippingSessionIdMeta,
+        shippingSessionId.isAcceptableOrUnknown(
+          data['shipping_session_id']!,
+          _shippingSessionIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_shippingSessionIdMeta);
+    }
+    if (data.containsKey('session_checkpoint_id')) {
+      context.handle(
+        _sessionCheckpointIdMeta,
+        sessionCheckpointId.isAcceptableOrUnknown(
+          data['session_checkpoint_id']!,
+          _sessionCheckpointIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionCheckpointIdMeta);
+    }
+    if (data.containsKey('movement_id')) {
+      context.handle(
+        _movementIdMeta,
+        movementId.isAcceptableOrUnknown(data['movement_id']!, _movementIdMeta),
+      );
+    }
+    if (data.containsKey('packing_list_item_id')) {
+      context.handle(
+        _packingListItemIdMeta,
+        packingListItemId.isAcceptableOrUnknown(
+          data['packing_list_item_id']!,
+          _packingListItemIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_packingListItemIdMeta);
+    }
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    }
+    if (data.containsKey('action_key')) {
+      context.handle(
+        _actionKeyMeta,
+        actionKey.isAcceptableOrUnknown(data['action_key']!, _actionKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_actionKeyMeta);
+    }
+    if (data.containsKey('quantity')) {
+      context.handle(
+        _quantityMeta,
+        quantity.isAcceptableOrUnknown(data['quantity']!, _quantityMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_quantityMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitMeta);
+    }
+    if (data.containsKey('client_event_id')) {
+      context.handle(
+        _clientEventIdMeta,
+        clientEventId.isAcceptableOrUnknown(
+          data['client_event_id']!,
+          _clientEventIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_clientEventIdMeta);
+    }
+    if (data.containsKey('reported_by')) {
+      context.handle(
+        _reportedByMeta,
+        reportedBy.isAcceptableOrUnknown(data['reported_by']!, _reportedByMeta),
+      );
+    }
+    if (data.containsKey('reported_at')) {
+      context.handle(
+        _reportedAtMeta,
+        reportedAt.isAcceptableOrUnknown(data['reported_at']!, _reportedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportedAtMeta);
+    }
+    if (data.containsKey('voided_at')) {
+      context.handle(
+        _voidedAtMeta,
+        voidedAt.isAcceptableOrUnknown(data['voided_at']!, _voidedAtMeta),
+      );
+    }
+    if (data.containsKey('void_reason')) {
+      context.handle(
+        _voidReasonMeta,
+        voidReason.isAcceptableOrUnknown(data['void_reason']!, _voidReasonMeta),
+      );
+    }
+    if (data.containsKey('is_pending_sync')) {
+      context.handle(
+        _isPendingSyncMeta,
+        isPendingSync.isAcceptableOrUnknown(
+          data['is_pending_sync']!,
+          _isPendingSyncMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  QuantityLogsTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QuantityLogsTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      shippingSessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shipping_session_id'],
+      )!,
+      sessionCheckpointId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_checkpoint_id'],
+      )!,
+      movementId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}movement_id'],
+      ),
+      packingListItemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}packing_list_item_id'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      ),
+      actionKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}action_key'],
+      )!,
+      quantity: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      clientEventId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}client_event_id'],
+      )!,
+      reportedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reported_by'],
+      ),
+      reportedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reported_at'],
+      )!,
+      voidedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}voided_at'],
+      ),
+      voidReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}void_reason'],
+      ),
+      isPendingSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pending_sync'],
+      )!,
+    );
+  }
+
+  @override
+  $QuantityLogsTableTable createAlias(String alias) {
+    return $QuantityLogsTableTable(attachedDatabase, alias);
+  }
+}
+
+class QuantityLogsTableData extends DataClass
+    implements Insertable<QuantityLogsTableData> {
+  final String id;
+  final String shippingSessionId;
+  final String sessionCheckpointId;
+  final String? movementId;
+  final String packingListItemId;
+  final String? reportId;
+  final String actionKey;
+  final double quantity;
+  final String unit;
+  final String clientEventId;
+  final String? reportedBy;
+  final String reportedAt;
+  final String? voidedAt;
+  final String? voidReason;
+  final bool isPendingSync;
+  const QuantityLogsTableData({
+    required this.id,
+    required this.shippingSessionId,
+    required this.sessionCheckpointId,
+    this.movementId,
+    required this.packingListItemId,
+    this.reportId,
+    required this.actionKey,
+    required this.quantity,
+    required this.unit,
+    required this.clientEventId,
+    this.reportedBy,
+    required this.reportedAt,
+    this.voidedAt,
+    this.voidReason,
+    required this.isPendingSync,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['shipping_session_id'] = Variable<String>(shippingSessionId);
+    map['session_checkpoint_id'] = Variable<String>(sessionCheckpointId);
+    if (!nullToAbsent || movementId != null) {
+      map['movement_id'] = Variable<String>(movementId);
+    }
+    map['packing_list_item_id'] = Variable<String>(packingListItemId);
+    if (!nullToAbsent || reportId != null) {
+      map['report_id'] = Variable<String>(reportId);
+    }
+    map['action_key'] = Variable<String>(actionKey);
+    map['quantity'] = Variable<double>(quantity);
+    map['unit'] = Variable<String>(unit);
+    map['client_event_id'] = Variable<String>(clientEventId);
+    if (!nullToAbsent || reportedBy != null) {
+      map['reported_by'] = Variable<String>(reportedBy);
+    }
+    map['reported_at'] = Variable<String>(reportedAt);
+    if (!nullToAbsent || voidedAt != null) {
+      map['voided_at'] = Variable<String>(voidedAt);
+    }
+    if (!nullToAbsent || voidReason != null) {
+      map['void_reason'] = Variable<String>(voidReason);
+    }
+    map['is_pending_sync'] = Variable<bool>(isPendingSync);
+    return map;
+  }
+
+  QuantityLogsTableCompanion toCompanion(bool nullToAbsent) {
+    return QuantityLogsTableCompanion(
+      id: Value(id),
+      shippingSessionId: Value(shippingSessionId),
+      sessionCheckpointId: Value(sessionCheckpointId),
+      movementId: movementId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(movementId),
+      packingListItemId: Value(packingListItemId),
+      reportId: reportId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reportId),
+      actionKey: Value(actionKey),
+      quantity: Value(quantity),
+      unit: Value(unit),
+      clientEventId: Value(clientEventId),
+      reportedBy: reportedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reportedBy),
+      reportedAt: Value(reportedAt),
+      voidedAt: voidedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(voidedAt),
+      voidReason: voidReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(voidReason),
+      isPendingSync: Value(isPendingSync),
+    );
+  }
+
+  factory QuantityLogsTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QuantityLogsTableData(
+      id: serializer.fromJson<String>(json['id']),
+      shippingSessionId: serializer.fromJson<String>(json['shippingSessionId']),
+      sessionCheckpointId: serializer.fromJson<String>(
+        json['sessionCheckpointId'],
+      ),
+      movementId: serializer.fromJson<String?>(json['movementId']),
+      packingListItemId: serializer.fromJson<String>(json['packingListItemId']),
+      reportId: serializer.fromJson<String?>(json['reportId']),
+      actionKey: serializer.fromJson<String>(json['actionKey']),
+      quantity: serializer.fromJson<double>(json['quantity']),
+      unit: serializer.fromJson<String>(json['unit']),
+      clientEventId: serializer.fromJson<String>(json['clientEventId']),
+      reportedBy: serializer.fromJson<String?>(json['reportedBy']),
+      reportedAt: serializer.fromJson<String>(json['reportedAt']),
+      voidedAt: serializer.fromJson<String?>(json['voidedAt']),
+      voidReason: serializer.fromJson<String?>(json['voidReason']),
+      isPendingSync: serializer.fromJson<bool>(json['isPendingSync']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'shippingSessionId': serializer.toJson<String>(shippingSessionId),
+      'sessionCheckpointId': serializer.toJson<String>(sessionCheckpointId),
+      'movementId': serializer.toJson<String?>(movementId),
+      'packingListItemId': serializer.toJson<String>(packingListItemId),
+      'reportId': serializer.toJson<String?>(reportId),
+      'actionKey': serializer.toJson<String>(actionKey),
+      'quantity': serializer.toJson<double>(quantity),
+      'unit': serializer.toJson<String>(unit),
+      'clientEventId': serializer.toJson<String>(clientEventId),
+      'reportedBy': serializer.toJson<String?>(reportedBy),
+      'reportedAt': serializer.toJson<String>(reportedAt),
+      'voidedAt': serializer.toJson<String?>(voidedAt),
+      'voidReason': serializer.toJson<String?>(voidReason),
+      'isPendingSync': serializer.toJson<bool>(isPendingSync),
+    };
+  }
+
+  QuantityLogsTableData copyWith({
+    String? id,
+    String? shippingSessionId,
+    String? sessionCheckpointId,
+    Value<String?> movementId = const Value.absent(),
+    String? packingListItemId,
+    Value<String?> reportId = const Value.absent(),
+    String? actionKey,
+    double? quantity,
+    String? unit,
+    String? clientEventId,
+    Value<String?> reportedBy = const Value.absent(),
+    String? reportedAt,
+    Value<String?> voidedAt = const Value.absent(),
+    Value<String?> voidReason = const Value.absent(),
+    bool? isPendingSync,
+  }) => QuantityLogsTableData(
+    id: id ?? this.id,
+    shippingSessionId: shippingSessionId ?? this.shippingSessionId,
+    sessionCheckpointId: sessionCheckpointId ?? this.sessionCheckpointId,
+    movementId: movementId.present ? movementId.value : this.movementId,
+    packingListItemId: packingListItemId ?? this.packingListItemId,
+    reportId: reportId.present ? reportId.value : this.reportId,
+    actionKey: actionKey ?? this.actionKey,
+    quantity: quantity ?? this.quantity,
+    unit: unit ?? this.unit,
+    clientEventId: clientEventId ?? this.clientEventId,
+    reportedBy: reportedBy.present ? reportedBy.value : this.reportedBy,
+    reportedAt: reportedAt ?? this.reportedAt,
+    voidedAt: voidedAt.present ? voidedAt.value : this.voidedAt,
+    voidReason: voidReason.present ? voidReason.value : this.voidReason,
+    isPendingSync: isPendingSync ?? this.isPendingSync,
+  );
+  QuantityLogsTableData copyWithCompanion(QuantityLogsTableCompanion data) {
+    return QuantityLogsTableData(
+      id: data.id.present ? data.id.value : this.id,
+      shippingSessionId: data.shippingSessionId.present
+          ? data.shippingSessionId.value
+          : this.shippingSessionId,
+      sessionCheckpointId: data.sessionCheckpointId.present
+          ? data.sessionCheckpointId.value
+          : this.sessionCheckpointId,
+      movementId: data.movementId.present
+          ? data.movementId.value
+          : this.movementId,
+      packingListItemId: data.packingListItemId.present
+          ? data.packingListItemId.value
+          : this.packingListItemId,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      actionKey: data.actionKey.present ? data.actionKey.value : this.actionKey,
+      quantity: data.quantity.present ? data.quantity.value : this.quantity,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      clientEventId: data.clientEventId.present
+          ? data.clientEventId.value
+          : this.clientEventId,
+      reportedBy: data.reportedBy.present
+          ? data.reportedBy.value
+          : this.reportedBy,
+      reportedAt: data.reportedAt.present
+          ? data.reportedAt.value
+          : this.reportedAt,
+      voidedAt: data.voidedAt.present ? data.voidedAt.value : this.voidedAt,
+      voidReason: data.voidReason.present
+          ? data.voidReason.value
+          : this.voidReason,
+      isPendingSync: data.isPendingSync.present
+          ? data.isPendingSync.value
+          : this.isPendingSync,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuantityLogsTableData(')
+          ..write('id: $id, ')
+          ..write('shippingSessionId: $shippingSessionId, ')
+          ..write('sessionCheckpointId: $sessionCheckpointId, ')
+          ..write('movementId: $movementId, ')
+          ..write('packingListItemId: $packingListItemId, ')
+          ..write('reportId: $reportId, ')
+          ..write('actionKey: $actionKey, ')
+          ..write('quantity: $quantity, ')
+          ..write('unit: $unit, ')
+          ..write('clientEventId: $clientEventId, ')
+          ..write('reportedBy: $reportedBy, ')
+          ..write('reportedAt: $reportedAt, ')
+          ..write('voidedAt: $voidedAt, ')
+          ..write('voidReason: $voidReason, ')
+          ..write('isPendingSync: $isPendingSync')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    shippingSessionId,
+    sessionCheckpointId,
+    movementId,
+    packingListItemId,
+    reportId,
+    actionKey,
+    quantity,
+    unit,
+    clientEventId,
+    reportedBy,
+    reportedAt,
+    voidedAt,
+    voidReason,
+    isPendingSync,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QuantityLogsTableData &&
+          other.id == this.id &&
+          other.shippingSessionId == this.shippingSessionId &&
+          other.sessionCheckpointId == this.sessionCheckpointId &&
+          other.movementId == this.movementId &&
+          other.packingListItemId == this.packingListItemId &&
+          other.reportId == this.reportId &&
+          other.actionKey == this.actionKey &&
+          other.quantity == this.quantity &&
+          other.unit == this.unit &&
+          other.clientEventId == this.clientEventId &&
+          other.reportedBy == this.reportedBy &&
+          other.reportedAt == this.reportedAt &&
+          other.voidedAt == this.voidedAt &&
+          other.voidReason == this.voidReason &&
+          other.isPendingSync == this.isPendingSync);
+}
+
+class QuantityLogsTableCompanion
+    extends UpdateCompanion<QuantityLogsTableData> {
+  final Value<String> id;
+  final Value<String> shippingSessionId;
+  final Value<String> sessionCheckpointId;
+  final Value<String?> movementId;
+  final Value<String> packingListItemId;
+  final Value<String?> reportId;
+  final Value<String> actionKey;
+  final Value<double> quantity;
+  final Value<String> unit;
+  final Value<String> clientEventId;
+  final Value<String?> reportedBy;
+  final Value<String> reportedAt;
+  final Value<String?> voidedAt;
+  final Value<String?> voidReason;
+  final Value<bool> isPendingSync;
+  final Value<int> rowid;
+  const QuantityLogsTableCompanion({
+    this.id = const Value.absent(),
+    this.shippingSessionId = const Value.absent(),
+    this.sessionCheckpointId = const Value.absent(),
+    this.movementId = const Value.absent(),
+    this.packingListItemId = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.actionKey = const Value.absent(),
+    this.quantity = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.clientEventId = const Value.absent(),
+    this.reportedBy = const Value.absent(),
+    this.reportedAt = const Value.absent(),
+    this.voidedAt = const Value.absent(),
+    this.voidReason = const Value.absent(),
+    this.isPendingSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  QuantityLogsTableCompanion.insert({
+    required String id,
+    required String shippingSessionId,
+    required String sessionCheckpointId,
+    this.movementId = const Value.absent(),
+    required String packingListItemId,
+    this.reportId = const Value.absent(),
+    required String actionKey,
+    required double quantity,
+    required String unit,
+    required String clientEventId,
+    this.reportedBy = const Value.absent(),
+    required String reportedAt,
+    this.voidedAt = const Value.absent(),
+    this.voidReason = const Value.absent(),
+    this.isPendingSync = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       shippingSessionId = Value(shippingSessionId),
+       sessionCheckpointId = Value(sessionCheckpointId),
+       packingListItemId = Value(packingListItemId),
+       actionKey = Value(actionKey),
+       quantity = Value(quantity),
+       unit = Value(unit),
+       clientEventId = Value(clientEventId),
+       reportedAt = Value(reportedAt);
+  static Insertable<QuantityLogsTableData> custom({
+    Expression<String>? id,
+    Expression<String>? shippingSessionId,
+    Expression<String>? sessionCheckpointId,
+    Expression<String>? movementId,
+    Expression<String>? packingListItemId,
+    Expression<String>? reportId,
+    Expression<String>? actionKey,
+    Expression<double>? quantity,
+    Expression<String>? unit,
+    Expression<String>? clientEventId,
+    Expression<String>? reportedBy,
+    Expression<String>? reportedAt,
+    Expression<String>? voidedAt,
+    Expression<String>? voidReason,
+    Expression<bool>? isPendingSync,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (shippingSessionId != null) 'shipping_session_id': shippingSessionId,
+      if (sessionCheckpointId != null)
+        'session_checkpoint_id': sessionCheckpointId,
+      if (movementId != null) 'movement_id': movementId,
+      if (packingListItemId != null) 'packing_list_item_id': packingListItemId,
+      if (reportId != null) 'report_id': reportId,
+      if (actionKey != null) 'action_key': actionKey,
+      if (quantity != null) 'quantity': quantity,
+      if (unit != null) 'unit': unit,
+      if (clientEventId != null) 'client_event_id': clientEventId,
+      if (reportedBy != null) 'reported_by': reportedBy,
+      if (reportedAt != null) 'reported_at': reportedAt,
+      if (voidedAt != null) 'voided_at': voidedAt,
+      if (voidReason != null) 'void_reason': voidReason,
+      if (isPendingSync != null) 'is_pending_sync': isPendingSync,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  QuantityLogsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? shippingSessionId,
+    Value<String>? sessionCheckpointId,
+    Value<String?>? movementId,
+    Value<String>? packingListItemId,
+    Value<String?>? reportId,
+    Value<String>? actionKey,
+    Value<double>? quantity,
+    Value<String>? unit,
+    Value<String>? clientEventId,
+    Value<String?>? reportedBy,
+    Value<String>? reportedAt,
+    Value<String?>? voidedAt,
+    Value<String?>? voidReason,
+    Value<bool>? isPendingSync,
+    Value<int>? rowid,
+  }) {
+    return QuantityLogsTableCompanion(
+      id: id ?? this.id,
+      shippingSessionId: shippingSessionId ?? this.shippingSessionId,
+      sessionCheckpointId: sessionCheckpointId ?? this.sessionCheckpointId,
+      movementId: movementId ?? this.movementId,
+      packingListItemId: packingListItemId ?? this.packingListItemId,
+      reportId: reportId ?? this.reportId,
+      actionKey: actionKey ?? this.actionKey,
+      quantity: quantity ?? this.quantity,
+      unit: unit ?? this.unit,
+      clientEventId: clientEventId ?? this.clientEventId,
+      reportedBy: reportedBy ?? this.reportedBy,
+      reportedAt: reportedAt ?? this.reportedAt,
+      voidedAt: voidedAt ?? this.voidedAt,
+      voidReason: voidReason ?? this.voidReason,
+      isPendingSync: isPendingSync ?? this.isPendingSync,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (shippingSessionId.present) {
+      map['shipping_session_id'] = Variable<String>(shippingSessionId.value);
+    }
+    if (sessionCheckpointId.present) {
+      map['session_checkpoint_id'] = Variable<String>(
+        sessionCheckpointId.value,
+      );
+    }
+    if (movementId.present) {
+      map['movement_id'] = Variable<String>(movementId.value);
+    }
+    if (packingListItemId.present) {
+      map['packing_list_item_id'] = Variable<String>(packingListItemId.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (actionKey.present) {
+      map['action_key'] = Variable<String>(actionKey.value);
+    }
+    if (quantity.present) {
+      map['quantity'] = Variable<double>(quantity.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (clientEventId.present) {
+      map['client_event_id'] = Variable<String>(clientEventId.value);
+    }
+    if (reportedBy.present) {
+      map['reported_by'] = Variable<String>(reportedBy.value);
+    }
+    if (reportedAt.present) {
+      map['reported_at'] = Variable<String>(reportedAt.value);
+    }
+    if (voidedAt.present) {
+      map['voided_at'] = Variable<String>(voidedAt.value);
+    }
+    if (voidReason.present) {
+      map['void_reason'] = Variable<String>(voidReason.value);
+    }
+    if (isPendingSync.present) {
+      map['is_pending_sync'] = Variable<bool>(isPendingSync.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QuantityLogsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('shippingSessionId: $shippingSessionId, ')
+          ..write('sessionCheckpointId: $sessionCheckpointId, ')
+          ..write('movementId: $movementId, ')
+          ..write('packingListItemId: $packingListItemId, ')
+          ..write('reportId: $reportId, ')
+          ..write('actionKey: $actionKey, ')
+          ..write('quantity: $quantity, ')
+          ..write('unit: $unit, ')
+          ..write('clientEventId: $clientEventId, ')
+          ..write('reportedBy: $reportedBy, ')
+          ..write('reportedAt: $reportedAt, ')
+          ..write('voidedAt: $voidedAt, ')
+          ..write('voidReason: $voidReason, ')
+          ..write('isPendingSync: $isPendingSync, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -6917,6 +8449,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $OutboxOperationsTableTable(this);
   late final $MasterEntitiesTableTable masterEntitiesTable =
       $MasterEntitiesTableTable(this);
+  late final $PackingListItemsTableTable packingListItemsTable =
+      $PackingListItemsTableTable(this);
+  late final $QuantityLogsTableTable quantityLogsTable =
+      $QuantityLogsTableTable(this);
   late final Index sessionCheckpointsSessionSeqIdx = Index(
     'session_checkpoints_session_seq_idx',
     'CREATE INDEX session_checkpoints_session_seq_idx ON session_checkpoints (shipping_session_id, sequence)',
@@ -6984,6 +8520,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final MasterEntitiesDao masterEntitiesDao = MasterEntitiesDao(
     this as AppDatabase,
   );
+  late final PackingListDao packingListDao = PackingListDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7000,6 +8539,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     dischargeProgressLogsTable,
     outboxOperationsTable,
     masterEntitiesTable,
+    packingListItemsTable,
+    quantityLogsTable,
     sessionCheckpointsSessionSeqIdx,
     checkpointPicsChkUserIdx,
     movementsOriginCheckpointIdx,
@@ -13572,6 +15113,749 @@ typedef $$MasterEntitiesTableTableProcessedTableManager =
       MasterEntitiesTableData,
       PrefetchHooks Function()
     >;
+typedef $$PackingListItemsTableTableCreateCompanionBuilder =
+    PackingListItemsTableCompanion Function({
+      required String id,
+      required String shippingSessionId,
+      Value<String?> sourceDocumentId,
+      required int lineNo,
+      required String itemName,
+      required double totalQuantity,
+      Value<String> unit,
+      Value<String> measureType,
+      Value<bool> isActive,
+      Value<String?> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PackingListItemsTableTableUpdateCompanionBuilder =
+    PackingListItemsTableCompanion Function({
+      Value<String> id,
+      Value<String> shippingSessionId,
+      Value<String?> sourceDocumentId,
+      Value<int> lineNo,
+      Value<String> itemName,
+      Value<double> totalQuantity,
+      Value<String> unit,
+      Value<String> measureType,
+      Value<bool> isActive,
+      Value<String?> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PackingListItemsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $PackingListItemsTableTable> {
+  $$PackingListItemsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceDocumentId => $composableBuilder(
+    column: $table.sourceDocumentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lineNo => $composableBuilder(
+    column: $table.lineNo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get itemName => $composableBuilder(
+    column: $table.itemName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get totalQuantity => $composableBuilder(
+    column: $table.totalQuantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get measureType => $composableBuilder(
+    column: $table.measureType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PackingListItemsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $PackingListItemsTableTable> {
+  $$PackingListItemsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceDocumentId => $composableBuilder(
+    column: $table.sourceDocumentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lineNo => $composableBuilder(
+    column: $table.lineNo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get itemName => $composableBuilder(
+    column: $table.itemName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get totalQuantity => $composableBuilder(
+    column: $table.totalQuantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get measureType => $composableBuilder(
+    column: $table.measureType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isActive => $composableBuilder(
+    column: $table.isActive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PackingListItemsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PackingListItemsTableTable> {
+  $$PackingListItemsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceDocumentId => $composableBuilder(
+    column: $table.sourceDocumentId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lineNo =>
+      $composableBuilder(column: $table.lineNo, builder: (column) => column);
+
+  GeneratedColumn<String> get itemName =>
+      $composableBuilder(column: $table.itemName, builder: (column) => column);
+
+  GeneratedColumn<double> get totalQuantity => $composableBuilder(
+    column: $table.totalQuantity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<String> get measureType => $composableBuilder(
+    column: $table.measureType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isActive =>
+      $composableBuilder(column: $table.isActive, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PackingListItemsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PackingListItemsTableTable,
+          PackingListItemsTableData,
+          $$PackingListItemsTableTableFilterComposer,
+          $$PackingListItemsTableTableOrderingComposer,
+          $$PackingListItemsTableTableAnnotationComposer,
+          $$PackingListItemsTableTableCreateCompanionBuilder,
+          $$PackingListItemsTableTableUpdateCompanionBuilder,
+          (
+            PackingListItemsTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $PackingListItemsTableTable,
+              PackingListItemsTableData
+            >,
+          ),
+          PackingListItemsTableData,
+          PrefetchHooks Function()
+        > {
+  $$PackingListItemsTableTableTableManager(
+    _$AppDatabase db,
+    $PackingListItemsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PackingListItemsTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$PackingListItemsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$PackingListItemsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> shippingSessionId = const Value.absent(),
+                Value<String?> sourceDocumentId = const Value.absent(),
+                Value<int> lineNo = const Value.absent(),
+                Value<String> itemName = const Value.absent(),
+                Value<double> totalQuantity = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<String> measureType = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PackingListItemsTableCompanion(
+                id: id,
+                shippingSessionId: shippingSessionId,
+                sourceDocumentId: sourceDocumentId,
+                lineNo: lineNo,
+                itemName: itemName,
+                totalQuantity: totalQuantity,
+                unit: unit,
+                measureType: measureType,
+                isActive: isActive,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String shippingSessionId,
+                Value<String?> sourceDocumentId = const Value.absent(),
+                required int lineNo,
+                required String itemName,
+                required double totalQuantity,
+                Value<String> unit = const Value.absent(),
+                Value<String> measureType = const Value.absent(),
+                Value<bool> isActive = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PackingListItemsTableCompanion.insert(
+                id: id,
+                shippingSessionId: shippingSessionId,
+                sourceDocumentId: sourceDocumentId,
+                lineNo: lineNo,
+                itemName: itemName,
+                totalQuantity: totalQuantity,
+                unit: unit,
+                measureType: measureType,
+                isActive: isActive,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PackingListItemsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PackingListItemsTableTable,
+      PackingListItemsTableData,
+      $$PackingListItemsTableTableFilterComposer,
+      $$PackingListItemsTableTableOrderingComposer,
+      $$PackingListItemsTableTableAnnotationComposer,
+      $$PackingListItemsTableTableCreateCompanionBuilder,
+      $$PackingListItemsTableTableUpdateCompanionBuilder,
+      (
+        PackingListItemsTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $PackingListItemsTableTable,
+          PackingListItemsTableData
+        >,
+      ),
+      PackingListItemsTableData,
+      PrefetchHooks Function()
+    >;
+typedef $$QuantityLogsTableTableCreateCompanionBuilder =
+    QuantityLogsTableCompanion Function({
+      required String id,
+      required String shippingSessionId,
+      required String sessionCheckpointId,
+      Value<String?> movementId,
+      required String packingListItemId,
+      Value<String?> reportId,
+      required String actionKey,
+      required double quantity,
+      required String unit,
+      required String clientEventId,
+      Value<String?> reportedBy,
+      required String reportedAt,
+      Value<String?> voidedAt,
+      Value<String?> voidReason,
+      Value<bool> isPendingSync,
+      Value<int> rowid,
+    });
+typedef $$QuantityLogsTableTableUpdateCompanionBuilder =
+    QuantityLogsTableCompanion Function({
+      Value<String> id,
+      Value<String> shippingSessionId,
+      Value<String> sessionCheckpointId,
+      Value<String?> movementId,
+      Value<String> packingListItemId,
+      Value<String?> reportId,
+      Value<String> actionKey,
+      Value<double> quantity,
+      Value<String> unit,
+      Value<String> clientEventId,
+      Value<String?> reportedBy,
+      Value<String> reportedAt,
+      Value<String?> voidedAt,
+      Value<String?> voidReason,
+      Value<bool> isPendingSync,
+      Value<int> rowid,
+    });
+
+class $$QuantityLogsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $QuantityLogsTableTable> {
+  $$QuantityLogsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionCheckpointId => $composableBuilder(
+    column: $table.sessionCheckpointId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get packingListItemId => $composableBuilder(
+    column: $table.packingListItemId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actionKey => $composableBuilder(
+    column: $table.actionKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get clientEventId => $composableBuilder(
+    column: $table.clientEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reportedBy => $composableBuilder(
+    column: $table.reportedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get voidedAt => $composableBuilder(
+    column: $table.voidedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get voidReason => $composableBuilder(
+    column: $table.voidReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPendingSync => $composableBuilder(
+    column: $table.isPendingSync,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$QuantityLogsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $QuantityLogsTableTable> {
+  $$QuantityLogsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionCheckpointId => $composableBuilder(
+    column: $table.sessionCheckpointId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get packingListItemId => $composableBuilder(
+    column: $table.packingListItemId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actionKey => $composableBuilder(
+    column: $table.actionKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantity => $composableBuilder(
+    column: $table.quantity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get clientEventId => $composableBuilder(
+    column: $table.clientEventId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reportedBy => $composableBuilder(
+    column: $table.reportedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get voidedAt => $composableBuilder(
+    column: $table.voidedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get voidReason => $composableBuilder(
+    column: $table.voidReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isPendingSync => $composableBuilder(
+    column: $table.isPendingSync,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$QuantityLogsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $QuantityLogsTableTable> {
+  $$QuantityLogsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get shippingSessionId => $composableBuilder(
+    column: $table.shippingSessionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sessionCheckpointId => $composableBuilder(
+    column: $table.sessionCheckpointId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get packingListItemId => $composableBuilder(
+    column: $table.packingListItemId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reportId =>
+      $composableBuilder(column: $table.reportId, builder: (column) => column);
+
+  GeneratedColumn<String> get actionKey =>
+      $composableBuilder(column: $table.actionKey, builder: (column) => column);
+
+  GeneratedColumn<double> get quantity =>
+      $composableBuilder(column: $table.quantity, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<String> get clientEventId => $composableBuilder(
+    column: $table.clientEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reportedBy => $composableBuilder(
+    column: $table.reportedBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reportedAt => $composableBuilder(
+    column: $table.reportedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get voidedAt =>
+      $composableBuilder(column: $table.voidedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get voidReason => $composableBuilder(
+    column: $table.voidReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isPendingSync => $composableBuilder(
+    column: $table.isPendingSync,
+    builder: (column) => column,
+  );
+}
+
+class $$QuantityLogsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $QuantityLogsTableTable,
+          QuantityLogsTableData,
+          $$QuantityLogsTableTableFilterComposer,
+          $$QuantityLogsTableTableOrderingComposer,
+          $$QuantityLogsTableTableAnnotationComposer,
+          $$QuantityLogsTableTableCreateCompanionBuilder,
+          $$QuantityLogsTableTableUpdateCompanionBuilder,
+          (
+            QuantityLogsTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $QuantityLogsTableTable,
+              QuantityLogsTableData
+            >,
+          ),
+          QuantityLogsTableData,
+          PrefetchHooks Function()
+        > {
+  $$QuantityLogsTableTableTableManager(
+    _$AppDatabase db,
+    $QuantityLogsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$QuantityLogsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$QuantityLogsTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$QuantityLogsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> shippingSessionId = const Value.absent(),
+                Value<String> sessionCheckpointId = const Value.absent(),
+                Value<String?> movementId = const Value.absent(),
+                Value<String> packingListItemId = const Value.absent(),
+                Value<String?> reportId = const Value.absent(),
+                Value<String> actionKey = const Value.absent(),
+                Value<double> quantity = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<String> clientEventId = const Value.absent(),
+                Value<String?> reportedBy = const Value.absent(),
+                Value<String> reportedAt = const Value.absent(),
+                Value<String?> voidedAt = const Value.absent(),
+                Value<String?> voidReason = const Value.absent(),
+                Value<bool> isPendingSync = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QuantityLogsTableCompanion(
+                id: id,
+                shippingSessionId: shippingSessionId,
+                sessionCheckpointId: sessionCheckpointId,
+                movementId: movementId,
+                packingListItemId: packingListItemId,
+                reportId: reportId,
+                actionKey: actionKey,
+                quantity: quantity,
+                unit: unit,
+                clientEventId: clientEventId,
+                reportedBy: reportedBy,
+                reportedAt: reportedAt,
+                voidedAt: voidedAt,
+                voidReason: voidReason,
+                isPendingSync: isPendingSync,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String shippingSessionId,
+                required String sessionCheckpointId,
+                Value<String?> movementId = const Value.absent(),
+                required String packingListItemId,
+                Value<String?> reportId = const Value.absent(),
+                required String actionKey,
+                required double quantity,
+                required String unit,
+                required String clientEventId,
+                Value<String?> reportedBy = const Value.absent(),
+                required String reportedAt,
+                Value<String?> voidedAt = const Value.absent(),
+                Value<String?> voidReason = const Value.absent(),
+                Value<bool> isPendingSync = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => QuantityLogsTableCompanion.insert(
+                id: id,
+                shippingSessionId: shippingSessionId,
+                sessionCheckpointId: sessionCheckpointId,
+                movementId: movementId,
+                packingListItemId: packingListItemId,
+                reportId: reportId,
+                actionKey: actionKey,
+                quantity: quantity,
+                unit: unit,
+                clientEventId: clientEventId,
+                reportedBy: reportedBy,
+                reportedAt: reportedAt,
+                voidedAt: voidedAt,
+                voidReason: voidReason,
+                isPendingSync: isPendingSync,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$QuantityLogsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $QuantityLogsTableTable,
+      QuantityLogsTableData,
+      $$QuantityLogsTableTableFilterComposer,
+      $$QuantityLogsTableTableOrderingComposer,
+      $$QuantityLogsTableTableAnnotationComposer,
+      $$QuantityLogsTableTableCreateCompanionBuilder,
+      $$QuantityLogsTableTableUpdateCompanionBuilder,
+      (
+        QuantityLogsTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $QuantityLogsTableTable,
+          QuantityLogsTableData
+        >,
+      ),
+      QuantityLogsTableData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13609,4 +15893,8 @@ class $AppDatabaseManager {
       $$OutboxOperationsTableTableTableManager(_db, _db.outboxOperationsTable);
   $$MasterEntitiesTableTableTableManager get masterEntitiesTable =>
       $$MasterEntitiesTableTableTableManager(_db, _db.masterEntitiesTable);
+  $$PackingListItemsTableTableTableManager get packingListItemsTable =>
+      $$PackingListItemsTableTableTableManager(_db, _db.packingListItemsTable);
+  $$QuantityLogsTableTableTableManager get quantityLogsTable =>
+      $$QuantityLogsTableTableTableManager(_db, _db.quantityLogsTable);
 }

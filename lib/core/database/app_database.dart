@@ -4,6 +4,7 @@ import 'daos/discharge_progress_logs_dao.dart';
 import 'daos/master_entities_dao.dart';
 import 'daos/movements_dao.dart';
 import 'daos/outbox_operations_dao.dart';
+import 'daos/packing_list_dao.dart';
 import 'daos/report_photos_dao.dart';
 import 'daos/report_values_dao.dart';
 import 'daos/reports_dao.dart';
@@ -14,6 +15,8 @@ import 'tables/discharge_progress_logs_table.dart';
 import 'tables/master_entities_table.dart';
 import 'tables/movements_table.dart';
 import 'tables/outbox_operations_table.dart';
+import 'tables/packing_list_items_table.dart';
+import 'tables/quantity_logs_table.dart';
 import 'tables/report_photos_table.dart';
 import 'tables/report_values_table.dart';
 import 'tables/reports_table.dart';
@@ -37,6 +40,8 @@ part 'app_database.g.dart';
     DischargeProgressLogsTable,
     OutboxOperationsTable,
     MasterEntitiesTable,
+    PackingListItemsTable,
+    QuantityLogsTable,
   ],
   daos: [
     ShippingSessionsDao,
@@ -49,13 +54,14 @@ part 'app_database.g.dart';
     DischargeProgressLogsDao,
     OutboxOperationsDao,
     MasterEntitiesDao,
+    PackingListDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -124,6 +130,10 @@ class AppDatabase extends _$AppDatabase {
         ''');
         await customStatement('DROP TABLE _reports_old;');
         await customStatement('PRAGMA foreign_keys = ON;');
+      }
+      if (from < 8) {
+        await m.createTable(packingListItemsTable);
+        await m.createTable(quantityLogsTable);
       }
     },
     beforeOpen: (OpeningDetails details) async {

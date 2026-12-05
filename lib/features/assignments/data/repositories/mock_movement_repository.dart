@@ -69,6 +69,13 @@ class MockMovementRepository implements MovementRepository {
     int sequence = 0,
     dynamic bargeId,
     dynamic truckId,
+    double? capacityTon,
+    String? callSign,
+    String? brandModel,
+    String? vendorName,
+    double? allocatedQuantity,
+    String? allocatedUnit,
+    String? clientEventId,
   }) async {
     final movement = Movement(
       id: id.isNotEmpty ? id : 'mov-${DateTime.now().millisecondsSinceEpoch}',
@@ -104,6 +111,15 @@ class MockMovementRepository implements MovementRepository {
     required String checkpointId,
   }) async {
     // No-op for mock
+  }
+
+  @override
+  Future<void> deleteMovement({
+    required String sessionId,
+    required String movementId,
+  }) async {
+    _movements.removeWhere((m) => m.id == movementId);
+    _streamController.add(List.unmodifiable(_movements));
   }
 
   void dispose() {

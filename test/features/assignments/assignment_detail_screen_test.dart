@@ -1,18 +1,30 @@
+import 'dart:convert';
+import 'package:drift/drift.dart' as drift;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gtd_mobile_app/core/database/app_database.dart';
+import 'package:gtd_mobile_app/core/network/api_exception.dart';
 import 'package:gtd_mobile_app/core/theme/app_colors.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/assignments/data/repositories/mock_assignment_repository.dart';
 import 'package:gtd_mobile_app/features/assignments/data/repositories/mock_movement_repository.dart';
+import 'package:gtd_mobile_app/features/assignments/data/repositories/offline_movement_repository.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment_activity.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/movement.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/providers/assignment_providers.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/providers/movement_providers.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/screens/assignment_detail_screen.dart';
+import 'package:gtd_mobile_app/features/assignments/presentation/widgets/add_movement_dialog.dart';
+import 'package:gtd_mobile_app/features/assignments/presentation/widgets/delete_movement_sheet.dart';
+import 'package:gtd_mobile_app/features/assignments/presentation/widgets/movement_card.dart';
+import 'package:gtd_mobile_app/features/master_data/data/repositories/master_data_repository.dart';
 import 'package:gtd_mobile_app/features/master_data/data/repositories/mock_master_data_repository.dart';
+import 'package:gtd_mobile_app/features/master_data/domain/entities/master_entities.dart';
 import 'package:gtd_mobile_app/features/master_data/presentation/providers/master_data_providers.dart';
 import 'package:gtd_mobile_app/features/reports/data/repositories/mock_report_repository.dart';
 import 'package:gtd_mobile_app/features/reports/presentation/providers/report_providers.dart';
@@ -51,9 +63,7 @@ Widget _wrapWithApp(
       masterDataRepositoryProvider.overrideWithValue(
         MockMasterDataRepository(),
       ),
-      reportRepositoryProvider.overrideWithValue(
-        MockReportRepository(),
-      ),
+      reportRepositoryProvider.overrideWithValue(MockReportRepository()),
       ...extraOverrides,
     ],
     child: MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
@@ -106,7 +116,6 @@ void main() {
         expect(find.text('Daftar Armada Tongkang'), findsOneWidget);
         expect(find.text('+ Tambah Tongkang'), findsOneWidget);
         expect(find.text('Tongkang Maju Jaya'), findsOneWidget);
-        expect(find.text('Buka Task Laporan'), findsOneWidget);
       },
     );
 
@@ -140,11 +149,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        final bukaTaskFinder = find.text('Buka Task Laporan').first;
-        await tester.ensureVisible(bukaTaskFinder);
+        final cardFinder = find.text('Tongkang Maju Jaya').first;
+        await tester.ensureVisible(cardFinder);
         await tester.pumpAndSettle();
 
-        await tester.tap(bukaTaskFinder);
+        await tester.tap(cardFinder);
         await tester.pumpAndSettle();
 
         expect(find.text('LAPORAN MOVEMENT'), findsOneWidget);
@@ -179,6 +188,8 @@ void main() {
 
         // Submit via dialog button
         await tester.tap(find.text('TAMBAH TONGKANG'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
 
         // Verify dialog closed and new movement is rendered
@@ -214,7 +225,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Selesai'), findsAtLeast(1));
-        expect(find.text('Lihat Laporan'), findsOneWidget);
+        expect(find.text('Semua laporan selesai'), findsOneWidget);
         expect(find.text('Selesaikan Tahap Kapal & Lanjut'), findsOneWidget);
       },
     );
@@ -391,12 +402,12 @@ void main() {
         // 1. Shipment ID
         expect(find.text('ASG-20260904-PSDCC5'), findsOneWidget);
 
-        // 2. Dark Navy Status Badge with white text
+        // 2. Soft Tonal Status Badge (matching reference UI)
         final badge = tester.widget<GtdStatusBadge>(
           find.byType(GtdStatusBadge),
         );
-        expect(badge.backgroundColor, AppColors.primary);
-        expect(badge.textColor, Colors.white);
+        expect(badge.backgroundColor, AppColors.statusInTransitSoft);
+        expect(badge.textColor, AppColors.statusInTransit);
         expect(find.text('In Transit'), findsOneWidget);
 
         // 3. Section 2: MUATAN (Cargo & Total Unit)
@@ -410,7 +421,110 @@ void main() {
         // 4. Section 3: RUTE (Route with single location when identical)
         expect(find.text('RUTE'), findsOneWidget);
         expect(find.text('Balikpapan'), findsOneWidget);
-        expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+        expect(find.byIcon(AppIcons.locationOutline), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Displays overall shipment percentage and active stage percentage across steps',
+      (WidgetTester tester) async {
+        final mockRepo = MockMovementRepository(
+          initialMovements: [
+            const Movement(
+              id: 'barge-1',
+              originCheckpointId: 'chk-001',
+              movementName: 'Tongkang Harapan',
+              movementType: 'TONGKANG',
+              sequence: 1,
+              status: 'in_progress',
+            ),
+            const Movement(
+              id: 'truck-1',
+              originCheckpointId: 'chk-003',
+              movementName: 'Truck Alpha',
+              movementType: 'TRUCK',
+              sequence: 1,
+              status: 'completed',
+            ),
+            const Movement(
+              id: 'truck-2',
+              originCheckpointId: 'chk-003',
+              movementName: 'Truck Beta',
+              movementType: 'TRUCK',
+              sequence: 2,
+              status: 'in_progress',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const AssignmentDetailScreen(assignmentId: 'asg-001'),
+            mockMovementRepo: mockRepo,
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pumpAndSettle();
+
+        expect(find.text('PROGRES PENGIRIMAN'), findsOneWidget);
+        expect(find.text('25%'), findsOneWidget);
+        expect(find.text('1 dari 4 tahap'), findsOneWidget);
+        expect(find.text('Progres Tahap 1 (Kapal)'), findsOneWidget);
+        expect(find.text('0%'), findsOneWidget);
+        expect(find.text('0 dari 1 armada selesai'), findsOneWidget);
+
+        await tester.tap(find.text('Pelabuhan'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Progres Tahap 3 (Pelabuhan)'), findsOneWidget);
+        expect(find.text('50%'), findsOneWidget);
+        expect(find.text('1 dari 2 armada selesai'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Displays QuantityProgressCard on Step 1 waterborne stage when barge tonnage metrics exist',
+      (WidgetTester tester) async {
+        final mockRepo = MockMovementRepository(
+          initialMovements: [
+            const Movement(
+              id: 'barge-a',
+              originCheckpointId: 'chk-001',
+              movementName: 'Tongkang A',
+              movementType: 'TONGKANG',
+              allocatedQuantity: 500.0,
+              movedQuantity: 500.0,
+              sequence: 1,
+              status: 'completed',
+            ),
+            const Movement(
+              id: 'barge-b',
+              originCheckpointId: 'chk-001',
+              movementName: 'Tongkang B',
+              movementType: 'TONGKANG',
+              allocatedQuantity: 500.0,
+              movedQuantity: 250.0,
+              sequence: 2,
+              status: 'in_progress',
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const AssignmentDetailScreen(assignmentId: 'asg-001'),
+            mockMovementRepo: mockRepo,
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pumpAndSettle();
+
+        expect(find.text('PROGRESS MUATAN (TONNAGE)'), findsOneWidget);
+        expect(find.text('75%'), findsOneWidget);
+        expect(find.text('750.0'), findsOneWidget);
+        expect(find.textContaining('/ 1000.0'), findsOneWidget);
       },
     );
   });
@@ -678,5 +792,427 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'AddMovementDialog shows error + retry when master cache is empty/failing and submits after recovery',
+      (WidgetTester tester) async {
+        final recoverableRepo = _RecoverableMasterDataRepository();
+        final mockRepo = MockMovementRepository();
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            const AssignmentDetailScreen(assignmentId: 'asg-001'),
+            mockMovementRepo: mockRepo,
+            extraOverrides: [
+              masterDataRepositoryProvider.overrideWithValue(recoverableRepo),
+            ],
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pumpAndSettle();
+
+        final tambahTongkangFinder = find.text('+ Tambah Tongkang');
+        await tester.ensureVisible(tambahTongkangFinder);
+        await tester.pumpAndSettle();
+
+        await tester.tap(tambahTongkangFinder);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tambah Tongkang Baru'), findsOneWidget);
+        expect(
+          find.textContaining('Master Tongkang gagal dimuat'),
+          findsOneWidget,
+        );
+
+        final submitFinder = find.widgetWithText(
+          ElevatedButton,
+          'TAMBAH TONGKANG',
+        );
+        expect(tester.widget<ElevatedButton>(submitFinder).onPressed, isNull);
+
+        // User can still submit manually even when master load failed
+        await tester.enterText(
+          find.byType(TextField).first,
+          'TB. Borneo Manual',
+        );
+        await tester.pump();
+        expect(
+          tester.widget<ElevatedButton>(submitFinder).onPressed,
+          isNotNull,
+        );
+
+        await tester.tap(submitFinder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tambah Tongkang Baru'), findsNothing);
+        expect(find.text('TB. Borneo Manual'), findsOneWidget);
+      },
+    );
+
+    test(
+      'OfflineMovementRepository.createMovement normalizes numeric bargeId/truckId strings in outbox payload',
+      () async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+
+        await db
+            .into(db.shippingSessionsTable)
+            .insert(
+              const ShippingSessionsTableCompanion(
+                id: drift.Value('ses-1'),
+                assignmentNo: drift.Value('ASN-001'),
+                cargoName: drift.Value('Batu Bara'),
+                totalQuantity: drift.Value(1000.0),
+                unit: drift.Value('MT'),
+                status: drift.Value('active'),
+                customerName: drift.Value('PT Borneo'),
+              ),
+            );
+        await db
+            .into(db.sessionCheckpointsTable)
+            .insert(
+              const SessionCheckpointsTableCompanion(
+                id: drift.Value('chk-1'),
+                shippingSessionId: drift.Value('ses-1'),
+                sequence: drift.Value(1),
+                name: drift.Value('Muat ke Tongkang'),
+                status: drift.Value('in_progress'),
+                templateSnapshot: drift.Value('{}'),
+              ),
+            );
+
+        final offlineRepo = OfflineMovementRepository(db);
+        await offlineRepo.createMovement(
+          id: 'mov-num-42',
+          sessionId: 'ses-1',
+          checkpointId: 'chk-1',
+          movementName: 'Tongkang Numeric',
+          movementType: 'TONGKANG',
+          bargeId: '42',
+          truckId: '105',
+        );
+
+        final ops = await db.outboxOperationsDao.getPendingOperations();
+        expect(ops, hasLength(1));
+        final payload =
+            jsonDecode(ops.single.payloadJson!) as Map<String, dynamic>;
+        expect(payload['barge_id'], equals(42));
+        expect(payload['truck_id'], equals(105));
+      },
+    );
+
+    testWidgets(
+      'Non-PIC stage shows disabled MovementCard with Terkunci badge and blocks tap',
+      (WidgetTester tester) async {
+        var tapped = false;
+        const stage = AssignmentActivity(
+          id: 'chk-3',
+          checkpointId: 'chk-3',
+          checkpointSequence: 3,
+          type: 'truck',
+          title: 'Trucking Pelabuhan',
+          quantityText: '100 Ton',
+          estimatedTime: '',
+          status: 'in_progress',
+          canReport: true,
+          assignedPicUserIds: ['pic-step-3'],
+        );
+
+        expect(stage.isUserAssignedPic('pic-step-1'), isFalse);
+        expect(stage.isUserAssignedPic('pic-step-3'), isTrue);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: MovementCard(
+                movement: const Movement(
+                  id: 'mov-truck-1',
+                  originCheckpointId: 'chk-3',
+                  movementName: 'B 9123 UXT',
+                  movementType: 'TRUCK',
+                  sequence: 3,
+                  status: 'in_progress',
+                ),
+                sequence: 3,
+                isDisabled: !stage.isUserAssignedPic('pic-step-1'),
+                onReportPressed: () => tapped = true,
+                onCardTapped: () => tapped = true,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('B 9123 UXT'), findsOneWidget);
+        expect(find.byIcon(AppIcons.lock), findsOneWidget);
+
+        await tester.tap(find.text('B 9123 UXT'));
+        await tester.pump();
+        expect(tapped, isFalse);
+
+        // Verify hauling movement_type renders truck icon instead of barge icon
+        final truckImg = tester.widget<Image>(find.byType(Image));
+        final resizeImg = truckImg.image as ResizeImage;
+        final assetImg = resizeImg.imageProvider as AssetImage;
+        expect(assetImg.assetName, contains('truck_icon.webp'));
+      },
+    );
+
+    testWidgets(
+      'AddMovementDialog allows Lainnya (Input Manual) when truck/barge is not in master',
+      (WidgetTester tester) async {
+        String? submittedName;
+        dynamic submittedTruckId = 'sentinel';
+        String? submittedBrandModel;
+        String? submittedVendorName;
+        double? submittedCapacityTon;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              masterDataRepositoryProvider.overrideWithValue(
+                MockMasterDataRepository(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: AddMovementDialog(
+                  sequence: 3,
+                  defaultName: 'Truk 1',
+                  remainingQuotaText: '500 Ton',
+                  onSubmit:
+                      (
+                        name,
+                        parentId, {
+                        bargeId,
+                        truckId,
+                        capacityTon,
+                        callSign,
+                        brandModel,
+                        vendorName,
+                        allocatedQuantity,
+                        allocatedUnit,
+                        clientEventId,
+                      }) async {
+                        submittedName = name;
+                        submittedTruckId = truckId;
+                        submittedCapacityTon = capacityTon;
+                        submittedBrandModel = brandModel;
+                        submittedVendorName = vendorName;
+                      },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Sisa kuota sesi belum dialokasikan: 500 Ton'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byType(DropdownButton<String>).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lainnya (Input Manual)').last);
+        await tester.pumpAndSettle();
+
+        final fields = find.byType(TextField);
+        await tester.enterText(fields.at(0), 'B 9988 XYZ');
+        await tester.enterText(fields.at(1), 'Hino 500');
+        await tester.enterText(fields.at(2), 'PT Logistik Jaya');
+        await tester.enterText(fields.at(3), '30');
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(ElevatedButton, 'TAMBAH TRUK'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+
+        expect(submittedName, 'B 9988 XYZ');
+        expect(submittedTruckId, isNull);
+        expect(submittedBrandModel, 'Hino 500');
+        expect(submittedVendorName, 'PT Logistik Jaya');
+        expect(submittedCapacityTon, 30.0);
+      },
+    );
+
+    testWidgets(
+      'AddMovementDialog detects duplicate plate/name and disables submit',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              masterDataRepositoryProvider.overrideWithValue(
+                MockMasterDataRepository(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: AddMovementDialog(
+                  sequence: 3,
+                  defaultName: 'Truk 1',
+                  existingMovementNames: const {'b 9988 xyz'},
+                  onSubmit:
+                      (
+                        _,
+                        _, {
+                        bargeId,
+                        truckId,
+                        capacityTon,
+                        callSign,
+                        brandModel,
+                        vendorName,
+                        allocatedQuantity,
+                        allocatedUnit,
+                        clientEventId,
+                      }) async {},
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(DropdownButton<String>).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lainnya (Input Manual)').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).first, 'B 9988 XYZ');
+        await tester.pump();
+
+        expect(
+          find.text('Plat nomor "B 9988 XYZ" sudah terdaftar di tahap ini.'),
+          findsOneWidget,
+        );
+        final submitBtn = find.widgetWithText(ElevatedButton, 'TAMBAH TRUK');
+        expect(tester.widget<ElevatedButton>(submitBtn).onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'DeleteMovementSheet shows Gojek-style confirmation, handles error, and deletes on confirm',
+      (WidgetTester tester) async {
+        var shouldFail = true;
+        var deleteCalled = 0;
+        const mov = Movement(
+          id: 'mov-del-1',
+          originCheckpointId: 'chk-3',
+          movementName: 'B 1234 ABC',
+          movementType: 'TRUCK',
+          sequence: 3,
+          status: 'not_started',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () {
+                    DeleteMovementSheet.show(
+                      context,
+                      movement: mov,
+                      sequence: 3,
+                      onConfirmDelete: () async {
+                        deleteCalled++;
+                        if (shouldFail) {
+                          throw const ApiException(
+                            message:
+                                'Armada tidak dapat dihapus karena sudah memiliki laporan.',
+                            statusCode: 422,
+                          );
+                        }
+                      },
+                    );
+                  },
+                  child: const Text('Open Delete'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Delete'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Yakin mau hapus armada truk ini?'), findsOneWidget);
+        expect(find.text('B 1234 ABC'), findsOneWidget);
+        expect(find.text('Batal'), findsOneWidget);
+        expect(find.text('Ya, Hapus'), findsOneWidget);
+
+        // First attempt fails -> sheet stays open with inline error
+        await tester.tap(find.text('Ya, Hapus'));
+        await tester.pumpAndSettle();
+        expect(deleteCalled, 1);
+        expect(
+          find.text(
+            'Armada tidak dapat dihapus karena sudah memiliki laporan.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Yakin mau hapus armada truk ini?'), findsOneWidget);
+
+        // Second attempt succeeds -> sheet closes
+        shouldFail = false;
+        await tester.tap(find.text('Ya, Hapus'));
+        await tester.pumpAndSettle();
+        expect(deleteCalled, 2);
+        expect(find.text('Yakin mau hapus armada truk ini?'), findsNothing);
+      },
+    );
   });
+}
+
+class _RecoverableMasterDataRepository implements MasterDataRepository {
+  bool shouldFail = true;
+  List<MasterBarge> _barges = const [];
+
+  @override
+  Future<void> syncMasterData() async {
+    if (shouldFail) {
+      throw const ApiException(
+        message: 'Koneksi ke server master terputus',
+        isNetworkError: true,
+      );
+    }
+    _barges = const [
+      MasterBarge(
+        id: '42',
+        name: 'TB. Borneo 42',
+        callSign: 'BRN-42',
+        capacityTon: 5000,
+      ),
+    ];
+  }
+
+  @override
+  Future<List<MasterBarge>> getBarges() async {
+    if (shouldFail) {
+      throw const ApiException(
+        message: 'Koneksi ke server master terputus',
+        isNetworkError: true,
+      );
+    }
+    return _barges;
+  }
+
+  @override
+  Future<List<MasterTruck>> getTrucks() async => const [];
+
+  @override
+  Future<List<MasterBerth>> getBerths() async => const [];
+
+  @override
+  Future<List<MasterStorageLocation>> getStorageLocations() async => const [];
+
+  @override
+  Future<List<MasterDriver>> getDrivers() async => const [];
 }

@@ -31,6 +31,13 @@ abstract class MovementRepository {
     int sequence = 0,
     dynamic bargeId,
     dynamic truckId,
+    double? capacityTon,
+    String? callSign,
+    String? brandModel,
+    String? vendorName,
+    double? allocatedQuantity,
+    String? allocatedUnit,
+    String? clientEventId,
   });
 
   /// Atomically updates local movement name and enqueues UPDATE_MOVEMENT outbox.
@@ -45,5 +52,11 @@ abstract class MovementRepository {
     required String sessionId,
     required int sequence,
     required String checkpointId,
+  });
+
+  /// Deletes an unstarted physical movement from the session checkpoint.
+  Future<void> deleteMovement({
+    required String sessionId,
+    required String movementId,
   });
 }

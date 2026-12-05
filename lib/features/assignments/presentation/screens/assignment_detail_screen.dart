@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/sync/sync_providers.dart';
+
+import '../../../../core/constants/app_assets.dart';
+import '../../../../core/constants/error_constants.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/id_generator.dart';
-import '../../../../shared/widgets/gtd_card.dart';
 import '../../../../shared/widgets/gtd_error_state.dart';
 import '../../../../shared/widgets/gtd_loading.dart';
 import '../../../../shared/widgets/gtd_status_badge.dart';
+import '../../../../shared/widgets/gtd_top_toast.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../master_data/presentation/providers/master_data_providers.dart';
 import '../../../reports/presentation/models/mock_report_task.dart';
 import '../../../reports/presentation/providers/report_providers.dart';
 import '../../../reports/presentation/screens/report_task_form_screen.dart';
@@ -19,10 +25,15 @@ import '../../domain/entities/assignment_activity.dart';
 import '../../domain/entities/movement.dart';
 import '../providers/assignment_providers.dart';
 import '../providers/movement_providers.dart';
+import '../providers/packing_list_progress_providers.dart';
 import '../widgets/add_movement_dialog.dart';
 import '../widgets/assignment_stage_stepper.dart';
+import '../widgets/delete_movement_sheet.dart';
 import '../widgets/movement_card.dart';
+import '../widgets/packing_list_bottom_sheet.dart';
+import '../widgets/packing_list_progress_card.dart';
 import '../widgets/quantity_progress_card.dart';
+import '../widgets/shipment_progress_card.dart';
 import 'movement_detail_screen.dart';
 
 /// Clean operational Assignment Detail Screen featuring 4-stage operational checkpoint stepper,
@@ -119,18 +130,6 @@ class AssignmentDetailScreen extends ConsumerStatefulWidget {
     return cargo;
   }
 
-  /// Returns a clean separate total-unit label (e.g. 'Total: 2 Unit') if valid quantity exists.
-  static String? formatTotalUnit(double? totalQuantity, String? unit) {
-    if (totalQuantity == null || totalQuantity <= 0) return null;
-    final qtyStr = totalQuantity.toStringAsFixed(
-      totalQuantity.truncateToDouble() == totalQuantity ? 0 : 1,
-    );
-    final unitStr = (unit != null && unit.trim().isNotEmpty)
-        ? ' ${unit.trim()}'
-        : '';
-    return 'Total: $qtyStr$unitStr';
-  }
-
   @override
   ConsumerState<AssignmentDetailScreen> createState() =>
       _AssignmentDetailScreenState();
@@ -141,12 +140,21 @@ class _AssignmentDetailScreenState
   int _selectedSequence = 1;
   bool _hasInitializedSequence = false;
   bool _isCompletingStage = false;
+  bool _hasPrecachedArmadaIcons = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_hasPrecachedArmadaIcons) {
+      _hasPrecachedArmadaIcons = true;
+      AppAssets.precacheArmadaIcons(context);
+    }
+  }
 
   void _initSelectedSequence(Assignment assignment) {
     if (_hasInitializedSequence) return;
     _hasInitializedSequence = true;
 
-    // Default to the currently active stage if present
     final activeStage = assignment.activities.firstWhere(
       (a) => a.status == 'in_progress',
       orElse: () => assignment.activities.isNotEmpty
@@ -175,7 +183,6 @@ class _AssignmentDetailScreenState
     final movRepo = ref.read(movementRepositoryProvider);
     List<Movement> availableParents = [];
 
-    // Query current movements for this stage to determine sequence count accurately
     final currentMovements = await movRepo.getMovementsForCheckpoint(
       sessionId: assignment.id,
       sequence: _selectedSequence,
@@ -185,7 +192,6 @@ class _AssignmentDetailScreenState
         ? currentMovements.length
         : existingCount;
 
-    // For Step 3 (Trucking), resolve Step 1 Tongkang movements as available parents
     if (_selectedSequence == 3) {
       final step1Stage = assignment.activities.firstWhere(
         (a) => (a.checkpointSequence ?? 0) == 1,
@@ -206,14 +212,67 @@ class _AssignmentDetailScreenState
         ? 'Tongkang ${count + 1}'
         : 'Truk ${count + 1}';
 
-    await showDialog<bool>(
+    String? remainingQuotaText;
+    final totalSessionQty = assignment.totalQuantity ?? 0.0;
+    if (totalSessionQty > 0) {
+      final allocatedSum = currentMovements.fold<double>(
+        0.0,
+        (sum, m) => sum + (m.allocatedQuantity ?? 0.0),
+      );
+      final remaining = (totalSessionQty - allocatedSum).clamp(
+        0.0,
+        totalSessionQty,
+      );
+      final unitLabel = (assignment.unit?.trim().isNotEmpty ?? false)
+          ? assignment.unit!.trim()
+          : 'Ton';
+      final remStr = remaining % 1 == 0
+          ? remaining.toInt().toString()
+          : remaining.toStringAsFixed(1);
+      remainingQuotaText = '$remStr $unitLabel';
+    }
+
+    final existingNames = currentMovements
+        .map((m) => m.movementName.trim().toLowerCase())
+        .where((n) => n.isNotEmpty)
+        .toSet();
+
+    final allocationSummary = await ref
+        .read(
+          sessionAllocationSummaryProvider((
+            sessionId: assignment.id,
+            checkpointId: checkpointId,
+          )).future,
+        )
+        .catchError((_) => null);
+
+    if (!mounted) return;
+
+    final createdName = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) {
         return AddMovementDialog(
           sequence: _selectedSequence,
           defaultName: defaultNewName,
           availableParents: availableParents,
-          onSubmit: (movementName, parentMovementId, {bargeId, truckId}) async {
+          existingMovementNames: existingNames,
+          remainingQuotaText: remainingQuotaText,
+          allocationSummary: allocationSummary,
+          onSubmit: (
+            movementName,
+            parentMovementId, {
+            bargeId,
+            truckId,
+            capacityTon,
+            callSign,
+            brandModel,
+            vendorName,
+            allocatedQuantity,
+            allocatedUnit,
+            clientEventId,
+          }) async {
             final clientUlid = IdGenerator.generateUlid();
             final movementType = isTongkang ? 'TONGKANG' : 'TRUCK';
 
@@ -229,14 +288,94 @@ class _AssignmentDetailScreenState
                   sequence: _selectedSequence,
                   bargeId: bargeId,
                   truckId: truckId,
+                  capacityTon: capacityTon,
+                  callSign: callSign,
+                  brandModel: brandModel,
+                  vendorName: vendorName,
+                  allocatedQuantity: allocatedQuantity,
+                  allocatedUnit: allocatedUnit,
+                  clientEventId: clientEventId,
                 );
 
-            // Immediately synchronize new armada to Laravel backend server
-            await ref.read(syncEngineProvider).syncNow();
+            if (bargeId == null && isTongkang) {
+              ref.invalidate(masterBargesProvider);
+            } else if (truckId == null && !isTongkang) {
+              ref.invalidate(masterTrucksProvider);
+            }
+
+            final movKey = (
+              sessionId: assignment.id,
+              sequence: _selectedSequence,
+              checkpointId: checkpointId,
+            );
+            ref.invalidate(checkpointMovementsProvider(movKey));
+            ref.invalidate(watchCheckpointMovementsProvider(movKey));
+            ref.invalidate(
+              checkpointPackingListProgressProvider((
+                sessionId: assignment.id,
+                checkpointId: checkpointId,
+              )),
+            );
+            ref.invalidate(
+              sessionAllocationSummaryProvider((
+                sessionId: assignment.id,
+                checkpointId: checkpointId,
+              )),
+            );
+            ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+            ref.invalidate(assignmentListProvider);
+            ref.invalidate(dashboardSummaryProvider);
+            ref.invalidate(recentActivitiesProvider);
           },
         );
       },
     );
+
+    if (createdName != null && createdName.isNotEmpty && mounted) {
+      GtdTopToast.show(
+        context,
+        title: 'Armada berhasil ditambahkan',
+        description: '$createdName telah masuk ke daftar tahap ini.',
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteMovement(
+    Assignment assignment,
+    AssignmentActivity currentStage,
+    Movement movement,
+  ) async {
+    final checkpointId = currentStage.checkpointId ?? currentStage.id;
+    final deleted = await DeleteMovementSheet.show(
+      context,
+      movement: movement,
+      sequence: _selectedSequence,
+      onConfirmDelete: () async {
+        await ref
+            .read(movementRepositoryProvider)
+            .deleteMovement(sessionId: assignment.id, movementId: movement.id);
+
+        final movKey = (
+          sessionId: assignment.id,
+          sequence: _selectedSequence,
+          checkpointId: checkpointId,
+        );
+        ref.invalidate(checkpointMovementsProvider(movKey));
+        ref.invalidate(watchCheckpointMovementsProvider(movKey));
+        ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+        ref.invalidate(assignmentListProvider);
+        ref.invalidate(dashboardSummaryProvider);
+        ref.invalidate(recentActivitiesProvider);
+      },
+    );
+
+    if (deleted == true && mounted) {
+      GtdTopToast.show(
+        context,
+        title: 'Armada berhasil dihapus',
+        description: '${movement.movementName} dihapus dari tahap ini.',
+      );
+    }
   }
 
   Future<void> _completeStage(
@@ -247,13 +386,10 @@ class _AssignmentDetailScreenState
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.borderLg),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.borderLg),
           title: Text(
             'Selesaikan Tahap ${currentStage.title}?',
-            style: AppTypography.headlineMedium.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
+            style: AppTypography.titleLarge,
           ),
           content: Text(
             'Semua laporan armada pada tahap ini telah selesai. Tahap ini akan ditandai selesai dan alur logistik akan berlanjut ke tahap berikutnya.',
@@ -290,10 +426,27 @@ class _AssignmentDetailScreenState
             checkpointId: checkpointId,
           );
 
+      ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+      ref.invalidate(assignmentListProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(recentActivitiesProvider);
+      for (final act in assignment.activities) {
+        final actChkId = act.checkpointId ?? act.id;
+        final seq = act.checkpointSequence ?? _selectedSequence;
+        final actMovKey = (
+          sessionId: assignment.id,
+          sequence: seq,
+          checkpointId: actChkId,
+        );
+        ref.invalidate(checkpointMovementsProvider(actMovKey));
+        ref.invalidate(watchCheckpointMovementsProvider(actMovKey));
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppColors.statusSuccess,
+            behavior: SnackBarBehavior.floating,
             content: Text(
               'Tahap ${currentStage.title} berhasil diselesaikan!',
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -301,17 +454,18 @@ class _AssignmentDetailScreenState
           ),
         );
 
-        // Advance to next stage in UI stepper
         if (_selectedSequence < 4) {
           setState(() => _selectedSequence += 1);
         }
       }
     } catch (e) {
       if (mounted) {
+        final descriptor = ErrorConstants.resolveError(e);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: AppColors.statusError,
-            content: Text('Gagal menyelesaikan tahap: $e'),
+            behavior: SnackBarBehavior.floating,
+            content: Text('Gagal menyelesaikan tahap: ${descriptor.message}'),
           ),
         );
       }
@@ -322,21 +476,6 @@ class _AssignmentDetailScreenState
     }
   }
 
-  String _getStageDescription(int seq) {
-    switch (seq) {
-      case 1:
-        return 'Bongkar muatan dari Mother Vessel ke armada Tongkang / LCT.';
-      case 2:
-        return 'Kedatangan dan sandar dermaga Pelindo untuk pembongkaran.';
-      case 3:
-        return 'Pemuatan ke armada truk darat menuju site penyerahan.';
-      case 4:
-        return 'Serah terima akhir cargo di site dan tanda tangan berita acara POD.';
-      default:
-        return 'Pelaporan operasional checkpoint logistik.';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final assignmentAsync = ref.watch(
@@ -344,28 +483,58 @@ class _AssignmentDetailScreenState
     );
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: const GtdIcon(
+            AppIcons.arrowBack,
+            size: 22,
+            color: AppColors.textPrimary,
+          ),
           onPressed: () => context.pop(),
         ),
         title: Text(
           'Detail Shipment',
           style: AppTypography.headlineMedium.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: 17,
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
-            tooltip: 'Refresh Detail',
-            onPressed: () =>
-                ref.invalidate(assignmentDetailProvider(widget.assignmentId)),
+            icon: const GtdIcon(
+              AppIcons.refresh,
+              size: 20,
+              color: AppColors.textPrimary,
+            ),
+            tooltip: 'Muat Ulang Data',
+            onPressed: () {
+              ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+              final currentList = assignmentAsync.valueOrNull?.activities ?? [];
+              for (final act in currentList) {
+                final chkId = act.checkpointId ?? act.id;
+                final seq = act.checkpointSequence ?? _selectedSequence;
+                ref.invalidate(
+                  checkpointMovementsProvider((
+                    sessionId: widget.assignmentId,
+                    sequence: seq,
+                    checkpointId: chkId,
+                  )),
+                );
+                ref.invalidate(
+                  onlineGeneralReportProvider((
+                    sessionId: widget.assignmentId,
+                    checkpointId: chkId,
+                  )),
+                );
+              }
+            },
           ),
         ],
       ),
@@ -374,7 +543,6 @@ class _AssignmentDetailScreenState
           data: (assignment) {
             _initSelectedSequence(assignment);
 
-            // Find current stage activity for selectedSequence
             final currentStage = assignment.activities.firstWhere(
               (a) => (a.checkpointSequence ?? 0) == _selectedSequence,
               orElse: () => AssignmentActivity(
@@ -391,8 +559,26 @@ class _AssignmentDetailScreenState
               ),
             );
 
+            final authUser = ref.watch(globalAuthProvider.select((s) => s.user));
+            final isFieldWorker =
+                authUser != null &&
+                authUser.roles.any(
+                  (r) =>
+                      r.toLowerCase() == 'field-worker' ||
+                      r.toLowerCase() == 'field_worker',
+                ) &&
+                !authUser.roles.any(
+                  (r) =>
+                      r.toLowerCase() == 'super-admin' ||
+                      r.toLowerCase() == 'supervisor' ||
+                      r.toLowerCase() == 'staff',
+                );
+            final isStagePic =
+                !isFieldWorker || currentStage.isUserAssignedPic(authUser.id);
+
             final checkpointId = currentStage.checkpointId ?? currentStage.id;
             final canAddMovement =
+                isStagePic &&
                 (_selectedSequence == 1 || _selectedSequence == 3) &&
                 currentStage.status != 'completed';
 
@@ -401,7 +587,6 @@ class _AssignmentDetailScreenState
                 AssignmentDetailScreen.formatTotalUnitSubtitle(assignment);
             final routeDisplay = AssignmentDetailScreen.formatRoute(assignment);
 
-            // Watch reactive movements for this checkpoint stage
             final movementsAsync = ref.watch(
               watchCheckpointMovementsProvider((
                 sessionId: assignment.id,
@@ -410,150 +595,61 @@ class _AssignmentDetailScreenState
               )),
             );
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.md),
+            final packingProgressAsync = ref.watch(
+              checkpointPackingListProgressProvider((
+                sessionId: assignment.id,
+                checkpointId: checkpointId,
+              )),
+            );
+
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: () async {
+                ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+                final movKey = (
+                  sessionId: assignment.id,
+                  sequence: _selectedSequence,
+                  checkpointId: checkpointId,
+                );
+                ref.invalidate(checkpointMovementsProvider(movKey));
+                ref.invalidate(watchCheckpointMovementsProvider(movKey));
+                ref.invalidate(
+                  onlineGeneralReportProvider((
+                    sessionId: assignment.id,
+                    checkpointId: checkpointId,
+                  )),
+                );
+                ref.invalidate(
+                  checkpointPackingListProgressProvider((
+                    sessionId: assignment.id,
+                    checkpointId: checkpointId,
+                  )),
+                );
+                ref.invalidate(
+                  sessionAllocationSummaryProvider((
+                    sessionId: assignment.id,
+                    checkpointId: checkpointId,
+                  )),
+                );
+                await ref
+                    .read(assignmentDetailProvider(widget.assignmentId).future)
+                    .then((_) {}, onError: (_) {});
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: 12,
+                ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // 1. Structured Session Information Header Card
-                  GtdCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Section 1: Header (ID & Status Badge)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                assignment.assignmentNumber,
-                                style: AppTypography.headlineMedium.copyWith(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            GtdStatusBadge(
-                              status: assignment.status,
-                              backgroundColor: AppColors.primary,
-                              textColor: Colors.white,
-                              fontSize: 11.5,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3.5,
-                              ),
-                            ),
-                          ],
-                        ),
+                  // 1. Reference-Style Tracking ID Header Row
+                  _buildTrackingHeader(assignment),
 
-                        const SizedBox(height: 10),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.border,
-                        ),
-                        const SizedBox(height: 10),
+                  const SizedBox(height: 22),
 
-                        // Section 2: MUATAN (Cargo)
-                        Text(
-                          'MUATAN',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          cargoDisplay,
-                          style: AppTypography.bodyLarge.copyWith(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        if (totalQtyDisplay != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            totalQtyDisplay,
-                            style: AppTypography.bodyMedium.copyWith(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-
-                        const SizedBox(height: 10),
-                        const Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: AppColors.border,
-                        ),
-                        const SizedBox(height: 10),
-
-                        // Section 3: RUTE (Route)
-                        Text(
-                          'RUTE',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 14,
-                              color: AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                routeDisplay,
-                                style: AppTypography.bodyMedium.copyWith(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: AppColors.textPrimary,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // 2. 4-Stage Operational Checkpoint Stepper
-                  Text(
-                    'TAHAP OPERASIONAL',
-                    style: AppTypography.labelSmall.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textSecondary,
-                      letterSpacing: 0.6,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
+                  // 2. 4-Stage Operational Checkpoint Stepper (Direct on White Background)
                   AssignmentStageStepper(
                     stages: assignment.activities,
                     selectedSequence: _selectedSequence,
@@ -564,91 +660,110 @@ class _AssignmentDetailScreenState
                     },
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
-                  // 3. Compact Stage Header & Description (restrained, no redundant duplicate icon or card borders)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tahap $_selectedSequence: ${AssignmentStageStepper.stageTitles[_selectedSequence - 1]} (${AssignmentStageStepper.stageSubtitles[_selectedSequence - 1]})',
-                          style: AppTypography.headlineMedium.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _getStageDescription(_selectedSequence),
-                          style: AppTypography.bodyMedium.copyWith(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
+                  // 2b. Overall Shipment & Active Stage Percentage Progress Card
+                  ShipmentProgressCard(
+                    assignment: assignment,
+                    selectedSequence: _selectedSequence,
+                    currentStage: currentStage,
+                    movements: movementsAsync.valueOrNull,
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
 
-                  // 3.5 General Report Card (scope: CHECKPOINT)
-                  _buildGeneralReportCard(assignment, currentStage, checkpointId),
+                  // 3. Full-Width Dark Pill Action Button (Packing List)
+                  _buildPackingListButton(assignment),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 18),
 
-                  // 3.6 Quantity-based Progress Card for Step 3 (Trucking)
-                  if (_selectedSequence == 3) ...[
-                    movementsAsync.maybeWhen(
-                      data: (movList) {
-                        final totalAllocatedQty = movList.fold<double>(
-                          0.0,
-                          (acc, m) => acc + (m.allocatedQuantity ?? 0.0),
+                  // 4. Reference-Style "Delivery Details" Grouped Key-Value Card
+                  _buildShipmentDetailsCard(
+                    cargoDisplay: cargoDisplay,
+                    totalQtyDisplay: totalQtyDisplay,
+                    routeDisplay: routeDisplay,
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // 5. General Report Card (scope: CHECKPOINT)
+                  _buildGeneralReportCard(
+                    assignment,
+                    currentStage,
+                    checkpointId,
+                  ),
+
+                  // 6. Authoritative Packing List Progress Card (Step 1-4)
+                  // Falls back to legacy QuantityProgressCard only when packing-list-progress API returns null (mock fixtures)
+                  packingProgressAsync.maybeWhen(
+                    data: (plProgress) {
+                      if (plProgress != null) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: PackingListProgressCard(progress: plProgress),
                         );
-                        final totalTargetQty = totalAllocatedQty > 0
-                            ? totalAllocatedQty
-                            : (assignment.totalQuantity ?? 0.0);
-
-                        // Real calculation: reported quantity = SUM(actual moved_quantity)
-                        final double totalReportedQty = movList.fold<double>(
-                          0.0,
-                          (acc, m) => acc + (m.movedQuantity ?? 0.0),
-                        );
-
-                        final truckItems = movList.map((m) {
-                          final actualMoved = m.movedQuantity ?? 0.0;
-                          return QuantityTruckProgressItem(
-                            truckName: m.movementName,
-                            tonnage:
-                                (m.status == 'completed' || actualMoved > 0)
-                                ? actualMoved
-                                : (m.allocatedQuantity ?? 0.0),
-                            isReported: m.status == 'completed',
+                      }
+                      if (_selectedSequence > 3) {
+                        return const SizedBox.shrink();
+                      }
+                      return movementsAsync.maybeWhen(
+                        data: (movList) {
+                          final hasMovementQty = movList.any(
+                            (m) =>
+                                (m.allocatedQuantity ?? 0.0) > 0 ||
+                                (m.movedQuantity ?? 0.0) > 0,
                           );
-                        }).toList();
+                          if (_selectedSequence != 3 && !hasMovementQty) {
+                            return const SizedBox.shrink();
+                          }
 
-                        if (totalTargetQty <= 0) return const SizedBox.shrink();
+                          final totalAllocatedQty = movList.fold<double>(
+                            0.0,
+                            (acc, m) => acc + (m.allocatedQuantity ?? 0.0),
+                          );
+                          final totalTargetQty = totalAllocatedQty > 0
+                              ? totalAllocatedQty
+                              : (assignment.totalQuantity ?? 0.0);
 
-                        return Column(
-                          children: [
-                            QuantityProgressCard(
+                          final double totalReportedQty = movList.fold<double>(
+                            0.0,
+                            (acc, m) => acc + (m.movedQuantity ?? 0.0),
+                          );
+
+                          final truckItems = movList.map((m) {
+                            final actualMoved = m.movedQuantity ?? 0.0;
+                            return QuantityTruckProgressItem(
+                              truckName: m.movementName,
+                              tonnage:
+                                  (m.status == 'completed' || actualMoved > 0)
+                                  ? actualMoved
+                                  : (m.allocatedQuantity ?? 0.0),
+                              isReported: m.status == 'completed',
+                            );
+                          }).toList();
+
+                          if (totalTargetQty <= 0) {
+                            return const SizedBox.shrink();
+                          }
+
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: QuantityProgressCard(
                               totalQuantity: totalTargetQty,
                               reportedQuantity: totalReportedQty,
                               unit: assignment.unit ?? 'Ton',
                               trucks: truckItems,
+                              isWaterborne: _selectedSequence <= 2,
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                          ],
-                        );
-                      },
-                      orElse: () => const SizedBox.shrink(),
-                    ),
-                  ],
+                          );
+                        },
+                        orElse: () => const SizedBox.shrink(),
+                      );
+                    },
+                    orElse: () => const SizedBox.shrink(),
+                  ),
 
-                  // 4. Movements Section Header & "+ Tambah Armada" Button
+                  // 7. Movements Section Header & "+ Tambah Armada" Button
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -656,102 +771,59 @@ class _AssignmentDetailScreenState
                         _selectedSequence <= 2
                             ? 'Daftar Armada Tongkang'
                             : 'Daftar Armada Truk',
-                        style: AppTypography.headlineMedium.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
+                        style: AppTypography.titleMedium.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                       if (canAddMovement)
-                        InkWell(
-                          onTap: () =>
-                              _openAddMovementDialog(assignment, currentStage),
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                        Material(
+                          color: AppColors.primarySoft,
+                          borderRadius: AppRadius.borderPill,
+                          child: InkWell(
+                            onTap: () => _openAddMovementDialog(
+                              assignment,
+                              currentStage,
                             ),
-                            decoration: BoxDecoration(
-                              color: AppColors.secondary,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.add_rounded,
-                                  size: 16,
+                            borderRadius: AppRadius.borderPill,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                _selectedSequence == 1
+                                    ? '+ Tambah Tongkang'
+                                    : '+ Tambah Truk',
+                                style: AppTypography.labelSmall.copyWith(
+                                  fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
+                                  fontSize: 12,
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _selectedSequence == 1
-                                      ? '+ Tambah Tongkang'
-                                      : '+ Tambah Truk',
-                                  style: AppTypography.labelSmall.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
                     ],
                   ),
 
-                  const SizedBox(height: AppSpacing.sm + 2),
+                  const SizedBox(height: 10),
 
-                  // 5. Movements List / Clean Cards
+                  // 8. Movements List / Soft Pill Cards
                   movementsAsync.when(
                     data: (movements) {
                       if (movements.isEmpty) {
-                        return GtdCard(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.08,
-                                    ),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    _selectedSequence <= 2
-                                        ? Icons.directions_boat_outlined
-                                        : Icons.local_shipping_outlined,
-                                    size: 24,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  'Belum Ada Armada Terdaftar',
-                                  style: AppTypography.headlineMedium.copyWith(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  canAddMovement
-                                      ? 'Klik tombol "+ Tambah Armada" di atas untuk mendaftarkan armada.'
-                                      : 'Armada fisik akan diwarisi dari tahap sebelumnya.',
-                                  style: AppTypography.bodyMedium.copyWith(
-                                    fontSize: 13,
-                                    color: AppColors.textSecondary,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Image.asset(
+                            AppAssets.notAvailableIconPath,
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            cacheWidth: 720,
+                            gaplessPlayback: true,
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
                         );
                       }
@@ -763,10 +835,45 @@ class _AssignmentDetailScreenState
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (!isStagePic) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: AppColors.borderSubtle,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    AppIcons.lock,
+                                    size: 16,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Anda bukan PIC tahap ini. Daftar armada ditampilkan nonaktif sebagai informasi.',
+                                      style: AppTypography.bodySmall.copyWith(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           ...movements.map((mov) {
                             return Padding(
                               padding: const EdgeInsets.only(
-                                bottom: AppSpacing.sm + 2,
+                                bottom: 10,
                               ),
                               child: MovementCard(
                                 movement: mov,
@@ -775,29 +882,46 @@ class _AssignmentDetailScreenState
                                 parentMovementName: mov.parentMovementId != null
                                     ? 'Tongkang Parent'
                                     : null,
-                                onCardTapped: () => _openMovementDetail(mov),
-                                onReportPressed: () => _openMovementDetail(mov),
+                                isDisabled: !isStagePic,
+                                unit: assignment.unit,
+                                onDeletePressed:
+                                    (isStagePic &&
+                                        (_selectedSequence == 1 ||
+                                            _selectedSequence == 3) &&
+                                        currentStage.status != 'completed' &&
+                                        mov.status != 'completed')
+                                    ? () => _confirmDeleteMovement(
+                                        assignment,
+                                        currentStage,
+                                        mov,
+                                      )
+                                    : null,
+                                onCardTapped: () =>
+                                    _openMovementDetail(mov, currentStage),
+                                onReportPressed: () =>
+                                    _openMovementDetail(mov, currentStage),
                               ),
                             );
                           }),
 
-                          // 6. Complete Stage Action Button
-                          if (currentStage.status == 'in_progress' &&
+                          // 9. Complete Stage Action Button
+                          if (isStagePic &&
+                              currentStage.status == 'in_progress' &&
                               allReportsCompleted) ...[
-                            const SizedBox(height: AppSpacing.md + 2),
+                            const SizedBox(height: AppSpacing.md),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.statusSuccess,
+                                backgroundColor: AppColors.statusSuccessDark,
                                 foregroundColor: Colors.white,
-                                minimumSize: const Size.fromHeight(52),
+                                minimumSize: const Size.fromHeight(48),
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: AppSpacing.md,
+                                  vertical: 14,
                                   horizontal: AppSpacing.lg,
                                 ),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
-                                elevation: 1,
+                                elevation: 0,
                               ),
                               onPressed: _isCompletingStage
                                   ? null
@@ -807,8 +931,8 @@ class _AssignmentDetailScreenState
                                     ),
                               child: _isCompletingStage
                                   ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
+                                      width: 20,
+                                      height: 20,
                                       child: CircularProgressIndicator(
                                         color: Colors.white,
                                         strokeWidth: 2.5,
@@ -818,18 +942,19 @@ class _AssignmentDetailScreenState
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        const Icon(
-                                          Icons.check_circle_outline_rounded,
-                                          size: 20,
+                                        const GtdIcon(
+                                          AppIcons.checkCircle,
+                                          size: AppIconSize.action,
                                           color: Colors.white,
+                                          filled: true,
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
                                           'Selesaikan Tahap ${currentStage.title} & Lanjut',
                                           style: AppTypography.buttonText
                                               .copyWith(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w800,
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w700,
                                                 color: Colors.white,
                                               ),
                                         ),
@@ -847,19 +972,26 @@ class _AssignmentDetailScreenState
                       ),
                     ),
                     error: (err, _) => Padding(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      child: Text(
-                        'Gagal memuat armada: $err',
-                        style: const TextStyle(
-                          color: AppColors.statusError,
-                          fontSize: 12,
-                        ),
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      child: GtdErrorState(
+                        title: ErrorConstants.resolveError(err).title,
+                        message: ErrorConstants.resolveError(err).message,
+                        onRetry: () {
+                          final movKey = (
+                            sessionId: assignment.id,
+                            sequence: _selectedSequence,
+                            checkpointId: checkpointId,
+                          );
+                          ref.invalidate(checkpointMovementsProvider(movKey));
+                          ref.invalidate(watchCheckpointMovementsProvider(movKey));
+                        },
                       ),
                     ),
                   ),
 
                   const SizedBox(height: AppSpacing.xl),
                 ],
+              ),
               ),
             );
           },
@@ -869,8 +1001,8 @@ class _AssignmentDetailScreenState
           error: (err, stack) => Padding(
             padding: AppSpacing.paddingLg,
             child: GtdErrorState(
-              title: 'Gagal Memuat Detail',
-              message: err.toString(),
+              title: ErrorConstants.resolveError(err).title,
+              message: ErrorConstants.resolveError(err).message,
               onRetry: () =>
                   ref.invalidate(assignmentDetailProvider(widget.assignmentId)),
             ),
@@ -880,16 +1012,194 @@ class _AssignmentDetailScreenState
     );
   }
 
-  void _openMovementDetail(Movement mov) {
-    Navigator.of(context).push(
+  Widget _buildTrackingHeader(Assignment assignment) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: const BoxDecoration(
+            color: Color(0xFFF3F4F6),
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: const GtdIcon(
+            AppIcons.cargo,
+            size: 22,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Shipment ID:',
+                style: AppTypography.bodySmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                assignment.assignmentNumber,
+                style: AppTypography.titleLarge.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.2,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        GtdStatusBadge(
+          status: assignment.status,
+          backgroundColor: AppColors.statusInTransitSoft,
+          textColor: AppColors.statusInTransit,
+          fontSize: 12,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 7,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildShipmentDetailsCard({
+    required String cargoDisplay,
+    required String? totalQtyDisplay,
+    required String routeDisplay,
+  }) {
+    final activeStageText =
+        'Tahap $_selectedSequence: ${AssignmentStageStepper.stageTitles[_selectedSequence - 1]} (${AssignmentStageStepper.stageSubtitles[_selectedSequence - 1]})';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F6F8),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              children: [
+                const GtdIcon(
+                  AppIcons.truck,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Informasi Pengiriman',
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                _buildDetailKeyValueRow(
+                  label: 'MUATAN',
+                  value: cargoDisplay,
+                ),
+                if (totalQtyDisplay != null) ...[
+                  const SizedBox(height: 10),
+                  _buildDetailKeyValueRow(
+                    label: 'Kuantitas',
+                    value: totalQtyDisplay,
+                  ),
+                ],
+                const SizedBox(height: 10),
+                _buildDetailKeyValueRow(
+                  label: 'RUTE',
+                  value: routeDisplay,
+                ),
+                const SizedBox(height: 10),
+                _buildDetailKeyValueRow(
+                  label: 'TAHAP OPERASIONAL',
+                  value: activeStageText,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailKeyValueRow({
+    required String label,
+    required String value,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: AppTypography.bodySmall.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: AppTypography.bodyMedium.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _openMovementDetail(
+    Movement mov,
+    AssignmentActivity currentStage,
+  ) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => MovementDetailScreen(
           movementId: mov.id,
           movementName: mov.movementName,
-          movementType: mov.movementType,
+          movementType: _selectedSequence <= 2
+              ? 'TONGKANG'
+              : (mov.movementType.isNotEmpty ? mov.movementType : 'TRUCK'),
           sequence: _selectedSequence,
           sessionId: widget.assignmentId,
           checkpointId: mov.originCheckpointId,
+          templateSnapshot: currentStage.template,
           parentMovementName: mov.parentMovementId != null
               ? 'Tongkang Parent'
               : null,
@@ -903,6 +1213,20 @@ class _AssignmentDetailScreenState
         ),
       ),
     );
+    if (mounted) {
+      final chkId = currentStage.checkpointId ?? currentStage.id;
+      final movKey = (
+        sessionId: widget.assignmentId,
+        sequence: _selectedSequence,
+        checkpointId: chkId,
+      );
+      ref.invalidate(checkpointMovementsProvider(movKey));
+      ref.invalidate(watchCheckpointMovementsProvider(movKey));
+      ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+      ref.invalidate(assignmentListProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(recentActivitiesProvider);
+    }
   }
 
   List<MockReportTask> _getGeneralTasksForStage(
@@ -923,9 +1247,54 @@ class _AssignmentDetailScreenState
       movementType: sequence <= 2 ? 'TONGKANG' : 'TRUCK',
       sequence: sequence,
     );
-    final checkpointMock =
-        allMock.where((t) => t.scope.toUpperCase() == 'CHECKPOINT').toList();
-    return checkpointMock;
+    return allMock.where((t) => t.scope.toUpperCase() == 'CHECKPOINT').toList();
+  }
+
+  Widget _buildPackingListButton(Assignment assignment) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: ElevatedButton(
+        onPressed: () {
+          PackingListBottomSheet.show(
+            context,
+            sessionId: assignment.id,
+            assignmentNumber: assignment.assignmentNumber,
+            cargoName: assignment.cargoName,
+            totalQuantity: assignment.totalQuantity,
+            unit: assignment.unit,
+            stageSequence: _selectedSequence,
+          );
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const GtdIcon(
+              AppIcons.packingList,
+              size: 18,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Packing List',
+              style: AppTypography.buttonText.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildGeneralReportCard(
@@ -933,197 +1302,149 @@ class _AssignmentDetailScreenState
     AssignmentActivity currentStage,
     String checkpointId,
   ) {
-    final generalTasks =
-        _getGeneralTasksForStage(currentStage, _selectedSequence);
+    final generalTasks = _getGeneralTasksForStage(
+      currentStage,
+      _selectedSequence,
+    );
     if (generalTasks.isEmpty) return const SizedBox.shrink();
 
-    final generalReportAsync =
-        ref.watch(generalReportStreamProvider(checkpointId));
+    final generalReportAsync = ref.watch(
+      onlineGeneralReportProvider((
+        sessionId: widget.assignmentId,
+        checkpointId: checkpointId,
+      )),
+    );
     final generalReport = generalReportAsync.valueOrNull;
     final reportStatus = generalReport?.status ?? 'not_started';
     final isCompleted = reportStatus == 'completed';
-    final isDraft = reportStatus == 'draft' ||
-        (generalReport != null &&
-            (generalReport.isPendingSync ||
-                reportStatus == 'in_progress'));
+    final isDraft =
+        reportStatus == 'draft' || reportStatus == 'in_progress';
 
-    return GtdCard(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F6F8),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
                 children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.assignment_turned_in_outlined,
-                      size: 18,
-                      color: AppColors.primary,
-                    ),
+                  const GtdIcon(
+                    AppIcons.report,
+                    size: 18,
+                    color: AppColors.textSecondary,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Laporan Umum Tahap',
-                          style: AppTypography.headlineMedium.copyWith(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          'Kesiapan & kepatuhan administratif tahap (Scope: Checkpoint)',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isCompleted
-                          ? AppColors.statusSuccess.withValues(alpha: 0.12)
-                          : isDraft
-                              ? AppColors.secondaryVariant
-                                  .withValues(alpha: 0.15)
-                              : AppColors.border.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      isCompleted
-                          ? 'Selesai'
-                          : isDraft
-                              ? 'Tersimpan'
-                              : 'Belum Dilaporkan',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: isCompleted
-                            ? AppColors.statusSuccess
-                            : isDraft
-                                ? AppColors.secondaryVariant
-                                : AppColors.textSecondary,
-                      ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Laporan Umum Tahap',
+                    style: AppTypography.labelSmall.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              const Divider(height: 1, thickness: 1, color: AppColors.border),
-              const SizedBox(height: 8),
-              ...generalTasks.asMap().entries.map((entry) {
-                final task = entry.value;
-                final taskStatus = isCompleted
-                    ? 'completed'
-                    : (isDraft ? 'draft' : 'not_started');
-                final currentTask = task.copyWith(status: taskStatus);
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                children: List.generate(generalTasks.length, (idx) {
+                  final task = generalTasks[idx];
+                  final taskStatus = isCompleted
+                      ? 'completed'
+                      : (isDraft ? 'draft' : 'not_started');
+                  final currentTask = task.copyWith(status: taskStatus);
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
+                  return Column(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.border),
+                      if (idx > 0)
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: AppColors.borderSubtle,
                         ),
-                        child: Icon(
-                          task.icon,
-                          size: 15,
-                          color: isCompleted
-                              ? AppColors.statusSuccess
-                              : AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              task.title,
-                              style: AppTypography.bodyMedium.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
-                            Text(
-                              task.description,
-                              style: AppTypography.labelSmall.copyWith(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
                       InkWell(
                         onTap: () => _openGeneralReportTask(
                           currentTask,
                           checkpointId,
                           currentStage,
                         ),
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
+                        borderRadius: BorderRadius.vertical(
+                          top: idx == 0
+                              ? const Radius.circular(16)
+                              : Radius.zero,
+                          bottom: idx == generalTasks.length - 1
+                              ? const Radius.circular(16)
+                              : Radius.zero,
+                        ),
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                          decoration: BoxDecoration(
-                            color: isCompleted
-                                ? AppColors.statusSuccess.withValues(alpha: 0.1)
-                                : isDraft
-                                    ? AppColors.primary.withValues(alpha: 0.1)
-                                    : AppColors.primary,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isCompleted
-                                ? 'Lihat'
-                                : isDraft
-                                    ? 'Edit'
-                                    : 'Lapor',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isCompleted
-                                  ? AppColors.statusSuccess
-                                  : isDraft
-                                      ? AppColors.primary
-                                      : Colors.white,
-                            ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  task.title,
+                                  style: AppTypography.titleSmall.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isCompleted
+                                      ? AppColors.surfaceSubtle
+                                      : AppColors.primarySoft,
+                                  borderRadius: AppRadius.borderPill,
+                                ),
+                                child: Text(
+                                  isCompleted
+                                      ? 'Lihat'
+                                      : (isDraft ? 'Edit' : 'Lapor'),
+                                  style: AppTypography.labelSmall.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isCompleted
+                                        ? AppColors.textSecondary
+                                        : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        );
+                  );
+                }),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _openGeneralReportTask(
@@ -1146,6 +1467,16 @@ class _AssignmentDetailScreenState
       ),
     );
     if (mounted) {
+      ref.invalidate(
+        onlineGeneralReportProvider((
+          sessionId: widget.assignmentId,
+          checkpointId: checkpointId,
+        )),
+      );
+      ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+      ref.invalidate(assignmentListProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(recentActivitiesProvider);
       setState(() {});
     }
   }

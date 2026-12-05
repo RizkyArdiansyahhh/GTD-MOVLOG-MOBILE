@@ -66,6 +66,13 @@ class OfflineMovementRepository implements MovementRepository {
     int sequence = 0,
     dynamic bargeId,
     dynamic truckId,
+    double? capacityTon,
+    String? callSign,
+    String? brandModel,
+    String? vendorName,
+    double? allocatedQuantity,
+    String? allocatedUnit,
+    String? clientEventId,
   }) async {
     final now = DateTime.now().toUtc().toIso8601String();
     final clientUlid = id.isNotEmpty ? id : IdGenerator.generateUlid();
@@ -73,12 +80,19 @@ class OfflineMovementRepository implements MovementRepository {
     final outboxId = IdGenerator.generateUuid();
     final idempotencyKey = IdGenerator.generateUuid();
 
+    dynamic normalizeMasterEntityId(dynamic value) {
+      if (value is String) {
+        return int.tryParse(value.trim()) ?? value;
+      }
+      return value;
+    }
+
     final payloadMap = <String, dynamic>{
       'id': clientUlid,
       'movement_name': movementName,
       'movement_type': movementType,
-      if (bargeId != null) 'barge_id': bargeId,
-      if (truckId != null) 'truck_id': truckId,
+      if (bargeId != null) 'barge_id': normalizeMasterEntityId(bargeId),
+      if (truckId != null) 'truck_id': normalizeMasterEntityId(truckId),
       if (parentMovementId != null) 'parent_movement_id': parentMovementId,
     };
 
@@ -322,5 +336,13 @@ class OfflineMovementRepository implements MovementRepository {
         );
       }
     });
+  }
+
+  @override
+  Future<void> deleteMovement({
+    required String sessionId,
+    required String movementId,
+  }) async {
+    await _db.movementsDao.deleteMovementById(movementId);
   }
 }
