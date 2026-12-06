@@ -10,6 +10,10 @@ import 'package:gtd_mobile_app/features/assignments/presentation/widgets/add_mov
 import 'package:gtd_mobile_app/features/assignments/presentation/widgets/packing_list_progress_card.dart';
 import 'package:gtd_mobile_app/features/master_data/data/repositories/mock_master_data_repository.dart';
 import 'package:gtd_mobile_app/features/master_data/presentation/providers/master_data_providers.dart';
+import 'package:gtd_mobile_app/features/reports/domain/entities/packing_list_item.dart';
+import 'package:gtd_mobile_app/features/reports/presentation/models/mock_report_task.dart';
+import 'package:gtd_mobile_app/features/reports/presentation/providers/report_providers.dart';
+import 'package:gtd_mobile_app/features/reports/presentation/screens/report_task_form_screen.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 
 void main() {
@@ -298,6 +302,133 @@ void main() {
         expect(items, hasLength(1));
         expect(logs, hasLength(1));
         expect(logs.single.quantity, 250.5);
+      },
+    );
+
+    testWidgets(
+      'Point 5a: ReportTaskFormScreen Step 3 without packing list items hides Berat bersih & Foto Tiket Timbang',
+      (tester) async {
+        const task = MockReportTask(
+          code: 'muat_barang',
+          title: 'Muat Barang ke Truk',
+          description: 'Catat jumlah barang yang dimuat ke truk',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              packingListItemsProvider('ses-empty').overrideWith(
+                (ref) async => const <PackingListItem>[],
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const ReportTaskFormScreen(
+                task: task,
+                movementName: 'KT 9001 TEST',
+                movementId: 'mov-1',
+                sessionId: 'ses-empty',
+                checkpointId: 'chk-3',
+                sequence: 3,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('BERAT BERSIH'), findsNothing);
+        expect(find.text('FOTO TIKET TIMBANG'), findsNothing);
+        expect(find.textContaining('tidak dapat diselesaikan'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Point 5b: ReportTaskFormScreen Step 3 with COUNT item hides Berat bersih & Foto Tiket Timbang',
+      (tester) async {
+        const task = MockReportTask(
+          code: 'muat_barang',
+          title: 'Muat Barang ke Truk',
+          description: 'Catat jumlah barang yang dimuat ke truk',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              packingListItemsProvider('ses-count').overrideWith(
+                (ref) async => const <PackingListItem>[
+                  PackingListItem(
+                    id: 'item-count-1',
+                    rawName: 'Excavator CAT 320',
+                    quantity: 2,
+                    unit: 'UNIT',
+                    measureType: 'COUNT',
+                    label: 'Excavator CAT 320 (2 UNIT)',
+                  ),
+                ],
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const ReportTaskFormScreen(
+                task: task,
+                movementName: 'KT 9001 TEST',
+                movementId: 'mov-1',
+                sessionId: 'ses-count',
+                checkpointId: 'chk-3',
+                sequence: 3,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('BERAT BERSIH'), findsNothing);
+        expect(find.text('FOTO TIKET TIMBANG'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Point 5c: ReportTaskFormScreen Step 3 with BULK item shows Berat bersih & Foto Tiket Timbang',
+      (tester) async {
+        const task = MockReportTask(
+          code: 'muat_barang',
+          title: 'Muat Barang ke Truk',
+          description: 'Catat jumlah barang yang dimuat ke truk',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              packingListItemsProvider('ses-bulk').overrideWith(
+                (ref) async => const <PackingListItem>[
+                  PackingListItem(
+                    id: 'item-bulk-1',
+                    rawName: 'Batu Bara Thermal',
+                    quantity: 100,
+                    unit: 'MT',
+                    measureType: 'BULK',
+                    label: 'Batu Bara Thermal (100 MT)',
+                  ),
+                ],
+              ),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.lightTheme,
+              home: const ReportTaskFormScreen(
+                task: task,
+                movementName: 'KT 9001 TEST',
+                movementId: 'mov-1',
+                sessionId: 'ses-bulk',
+                checkpointId: 'chk-3',
+                sequence: 3,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('BERAT BERSIH (MT)'), findsOneWidget);
+        expect(find.text('FOTO TIKET TIMBANG'), findsOneWidget);
       },
     );
   });

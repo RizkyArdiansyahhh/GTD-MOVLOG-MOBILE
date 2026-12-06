@@ -1,3 +1,6 @@
+@Tags(['live_e2e'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
@@ -15,7 +18,10 @@ void main() {
   group(
     'Phase 5L.6 — Real Live Backend Checkpoint Completion & Terminal Lifecycle E2E',
     () {
-      const liveBaseUrl = 'http://127.0.0.1:8080/api/v1';
+      const liveBaseUrl = String.fromEnvironment(
+        'LIVE_API_BASE_URL',
+        defaultValue: 'http://127.0.0.1:8080/api/v1',
+      );
 
       late ApiClient liveApiClient;
       late InMemorySecureTokenStorage secureStorage;

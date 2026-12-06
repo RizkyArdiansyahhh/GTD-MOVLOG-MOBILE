@@ -874,21 +874,48 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
       }
     }
 
-    // 2. Step 3 Packing List Selection Validation
+    // 2. Step 3 Packing List Selection & BULK Weighbridge Ticket Validation
     if (_stepSeq == 3 &&
         (_currentTask.code == 'dokumen' ||
             _currentTask.code == 'muat_barang' ||
             _currentTask.code == 'cargo')) {
-      if (_selectedPackingListItem == null ||
-          _selectedPackingListItem!.trim().isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Item packing list dari server wajib dipilih.'),
-            backgroundColor: AppColors.statusError,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        return;
+      final packingItems =
+          ref
+              .read(packingListItemsProvider(widget.sessionId ?? 'session-demo'))
+              .valueOrNull ??
+          const <PackingListItem>[];
+      if (packingItems.isNotEmpty) {
+        if (_selectedPackingListItem == null ||
+            _selectedPackingListItem!.trim().isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Item packing list dari server wajib dipilih.'),
+              backgroundColor: AppColors.statusError,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        final activeItem = _resolveSelectedPackingItem();
+        final isBulkSelected = activeItem?.isBulk ?? false;
+        if (isBulkSelected) {
+          final hasTicketPhoto =
+              (_slotPhotos['foto_tiket_timbang'] != null &&
+                  _slotPhotos['foto_tiket_timbang']!.isNotEmpty) ||
+              _photos.isNotEmpty;
+          if (!hasTicketPhoto) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Foto tiket timbang wajib diunggah untuk barang curah (BULK).',
+                ),
+                backgroundColor: AppColors.statusError,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+            return;
+          }
+        }
       }
     }
 
@@ -2194,19 +2221,26 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
 
       case 'muat_barang':
       case 'cargo':
-        final activeMuatItem = _resolveSelectedPackingItem();
-        final isBulkMuat = activeMuatItem?.isBulk ?? true;
-        final muatUnit = activeMuatItem?.unit ?? 'Ton';
+        final hasMuatItems = _watchHasPackingListItems();
+        final activeMuatItem = hasMuatItems
+            ? _resolveSelectedPackingItem()
+            : null;
+        final isBulkMuat = activeMuatItem?.isBulk ?? false;
+        final muatUnit = activeMuatItem?.unit ?? 'Unit';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildFieldLabel('ITEM CARGO DARI PACKING LIST'),
-            _buildPackingListDropdown(),
-            const SizedBox(height: AppSpacing.md),
+            if (hasMuatItems) ...[
+              _buildFieldLabel('ITEM CARGO DARI PACKING LIST'),
+              _buildPackingListDropdown(),
+              const SizedBox(height: AppSpacing.md),
+            ],
             _buildFieldLabel(
               isBulkMuat
                   ? 'BERAT BERSIH ($muatUnit)'
-                  : 'QUANTITY MOVED ($muatUnit — BILANGAN BULAT)',
+                  : (hasMuatItems
+                        ? 'QUANTITY MOVED ($muatUnit — BILANGAN BULAT)'
+                        : 'QUANTITY MOVED (OPSIONAL)'),
             ),
             _buildTextField(
               controller: _textController1,
@@ -2352,7 +2386,10 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
 
       case 'penerimaan_site':
       case 'site_delivery':
-        final activeSiteItem = _resolveSelectedPackingItem();
+        final hasSiteItems = _watchHasPackingListItems();
+        final activeSiteItem = hasSiteItems
+            ? _resolveSelectedPackingItem()
+            : null;
         final isBulkSite = activeSiteItem?.isBulk ?? false;
         final siteUnit = activeSiteItem?.unit ?? 'Unit';
         return Column(
@@ -2364,11 +2401,18 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
               hint: 'Nama lengkap PIC penerima site...',
               suffixIcon: AppIcons.badge,
             ),
+            if (hasSiteItems) ...[
+              const SizedBox(height: AppSpacing.md),
+              _buildFieldLabel('ITEM CARGO DARI PACKING LIST'),
+              _buildPackingListDropdown(),
+            ],
             const SizedBox(height: AppSpacing.md),
-            _buildFieldLabel('ITEM CARGO DARI PACKING LIST'),
-            _buildPackingListDropdown(),
-            const SizedBox(height: AppSpacing.md),
-            _buildFieldLabel('JUMLAH DITERIMA ($siteUnit)', isRequired: true),
+            _buildFieldLabel(
+              hasSiteItems
+                  ? 'JUMLAH DITERIMA ($siteUnit)'
+                  : 'JUMLAH DITERIMA (OPSIONAL)',
+              isRequired: hasSiteItems,
+            ),
             _buildTextField(
               controller: _textController1,
               hint: isBulkSite ? 'Contoh: 24.80' : 'Contoh: 1',
@@ -2674,6 +2718,13 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
     }
   }
 
+  bool _watchHasPackingListItems() {
+    final items = ref
+        .watch(packingListItemsProvider(widget.sessionId ?? 'session-demo'))
+        .valueOrNull;
+    return items != null && items.isNotEmpty;
+  }
+
   PackingListItem? _resolveSelectedPackingItem() {
     final items = ref
         .read(packingListItemsProvider(widget.sessionId ?? 'session-demo'))
@@ -2699,35 +2750,7 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
     return packingAsync.when(
       data: (items) {
         if (items.isEmpty) {
-          return Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.statusError.withValues(alpha: 0.08),
-              borderRadius: AppRadius.borderSm,
-              border: Border.all(
-                color: AppColors.statusError.withValues(alpha: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  AppIcons.warning,
-                  size: AppIconSize.form,
-                  color: AppColors.statusError,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Data item packing list tidak tersedia dari server. Pelaporan kargo truk tidak dapat diselesaikan.',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: AppColors.statusError,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
+          return const SizedBox.shrink();
         }
 
         final options = items.map((i) => i.label).toList();

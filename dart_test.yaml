@@ -1,0 +1,7 @@
+tags:
+  live_e2e:
+    skip: >-
+      Live HTTP E2E tests against localhost:8080 are excluded by default so
+      local `flutter test` runs never mutate `lms_db`. Point a dedicated
+      backend to `lms_db_testing` and run with
+      `flutter test --run-skipped -t live_e2e --dart-define=LIVE_API_BASE_URL=http://127.0.0.1:<port>/api/v1`.

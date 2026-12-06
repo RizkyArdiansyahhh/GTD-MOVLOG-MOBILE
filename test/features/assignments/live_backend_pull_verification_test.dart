@@ -1,3 +1,6 @@
+@Tags(['live_e2e'])
+library;
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gtd_mobile_app/core/database/app_database.dart';
@@ -13,7 +16,10 @@ void main() {
       () async {
         // 1. Live ApiClient targeting real Docker backend on 8080
         final liveApiClient = ApiClient(
-          baseUrl: 'http://127.0.0.1:8080/api/v1',
+          baseUrl: const String.fromEnvironment(
+            'LIVE_API_BASE_URL',
+            defaultValue: 'http://127.0.0.1:8080/api/v1',
+          ),
         );
         final secureStorage = InMemorySecureTokenStorage();
         final authRepo = OfflineAuthRepository(

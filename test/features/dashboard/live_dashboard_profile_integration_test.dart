@@ -1,3 +1,6 @@
+@Tags(['live_e2e'])
+library;
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gtd_mobile_app/core/database/app_database.dart';
@@ -9,7 +12,10 @@ import 'package:gtd_mobile_app/features/dashboard/data/repositories/offline_dash
 import 'package:gtd_mobile_app/features/profile/data/repositories/offline_profile_repository.dart';
 
 void main() {
-  const liveBaseUrl = 'http://127.0.0.1:8080/api/v1';
+  const liveBaseUrl = String.fromEnvironment(
+    'LIVE_API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8080/api/v1',
+  );
   const testEmail = 'fieldworker@lms.local';
   const testPassword = 'Admin@1234';
 
