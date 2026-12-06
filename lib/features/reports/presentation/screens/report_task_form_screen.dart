@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/error_constants.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -479,6 +480,20 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
 
     final repo = ref.read(reportRepositoryProvider);
 
+    // 1. Check for OCC version conflict (Offline-First Drift outbox or clears stale Online-Only banner on reload)
+    try {
+      final conflictErr = await repo.checkVersionConflict(
+        checkpointId: checkpointId,
+        movementId: movementId,
+      );
+      if (mounted) {
+        setState(() {
+          _conflictMessage = conflictErr;
+        });
+      }
+    } catch (_) {}
+
+    // 2. Load latest report from server (or local Drift repository)
     try {
       final serverReport = repo is OnlineReportRepository
           ? await repo.getReportByCheckpointAndMovement(
@@ -775,6 +790,34 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
                 allowMultiple: true,
               );
         }
+      } on ApiException catch (e) {
+        if (mounted) {
+          final isOccConflict =
+              e.isConflict || e.errorCode == 'VERSION_CONFLICT';
+          setState(() {
+            _isSubmitting = false;
+            if (isOccConflict) {
+              _conflictMessage = e.message.isNotEmpty
+                  ? e.message
+                  : 'Laporan telah diperbarui di server (OCC). Muat ulang dari server sebelum menyimpan kembali.';
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isOccConflict
+                    ? (_conflictMessage ??
+                        'Konflik versi laporan (OCC). Silakan muat ulang dari server.')
+                    : 'Gagal mengirim laporan ke server: ${ErrorConstants.resolveError(e).message}',
+              ),
+              backgroundColor: isOccConflict
+                  ? AppColors.statusWarning
+                  : AppColors.statusError,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
       } catch (e) {
         if (mounted) {
           setState(() => _isSubmitting = false);
@@ -999,6 +1042,34 @@ class _ReportTaskFormScreenState extends ConsumerState<ReportTaskFormScreen> {
                 allowMultiple: true,
               );
         }
+      } on ApiException catch (e) {
+        if (mounted) {
+          final isOccConflict =
+              e.isConflict || e.errorCode == 'VERSION_CONFLICT';
+          setState(() {
+            _isSubmitting = false;
+            if (isOccConflict) {
+              _conflictMessage = e.message.isNotEmpty
+                  ? e.message
+                  : 'Laporan telah diperbarui di server (OCC). Muat ulang dari server sebelum menyimpan kembali.';
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isOccConflict
+                    ? (_conflictMessage ??
+                        'Konflik versi laporan (OCC). Silakan muat ulang dari server.')
+                    : 'Gagal mengirim laporan ke server: ${ErrorConstants.resolveError(e).message}',
+              ),
+              backgroundColor: isOccConflict
+                  ? AppColors.statusWarning
+                  : AppColors.statusError,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
       } catch (e) {
         if (mounted) {
           setState(() => _isSubmitting = false);

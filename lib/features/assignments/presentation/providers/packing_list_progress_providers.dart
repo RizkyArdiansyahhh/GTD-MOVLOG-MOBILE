@@ -5,6 +5,9 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/database/database_provider.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../reports/data/repositories/online_report_repository.dart';
+import '../../../reports/domain/entities/activity_report.dart';
+import '../../../reports/presentation/providers/report_providers.dart';
 import '../../domain/entities/packing_list_progress.dart';
 
 typedef CheckpointProgressKey = ({String sessionId, String checkpointId});
@@ -89,4 +92,20 @@ final sessionAllocationSummaryProvider =
       } catch (_) {
         return null;
       }
+    });
+
+/// Fetches checkpoint-level general report in both Online-Only and Offline-First modes.
+final checkpointGeneralReportProvider =
+    FutureProvider.family<ActivityReport?, CheckpointProgressKey>((
+      ref,
+      arg,
+    ) async {
+      final repository = ref.watch(reportRepositoryProvider);
+      if (repository is OnlineReportRepository) {
+        return repository.fetchGeneralReport(
+          sessionId: arg.sessionId,
+          checkpointId: arg.checkpointId,
+        );
+      }
+      return repository.watchGeneralReport(arg.checkpointId).first;
     });

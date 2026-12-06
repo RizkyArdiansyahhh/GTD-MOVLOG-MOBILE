@@ -528,7 +528,7 @@ class _AssignmentDetailScreenState
                   )),
                 );
                 ref.invalidate(
-                  onlineGeneralReportProvider((
+                  checkpointGeneralReportProvider((
                     sessionId: widget.assignmentId,
                     checkpointId: chkId,
                   )),
@@ -614,7 +614,7 @@ class _AssignmentDetailScreenState
                 ref.invalidate(checkpointMovementsProvider(movKey));
                 ref.invalidate(watchCheckpointMovementsProvider(movKey));
                 ref.invalidate(
-                  onlineGeneralReportProvider((
+                  checkpointGeneralReportProvider((
                     sessionId: assignment.id,
                     checkpointId: checkpointId,
                   )),
@@ -1309,7 +1309,7 @@ class _AssignmentDetailScreenState
     if (generalTasks.isEmpty) return const SizedBox.shrink();
 
     final generalReportAsync = ref.watch(
-      onlineGeneralReportProvider((
+      checkpointGeneralReportProvider((
         sessionId: widget.assignmentId,
         checkpointId: checkpointId,
       )),
@@ -1468,7 +1468,7 @@ class _AssignmentDetailScreenState
     );
     if (mounted) {
       ref.invalidate(
-        onlineGeneralReportProvider((
+        checkpointGeneralReportProvider((
           sessionId: widget.assignmentId,
           checkpointId: checkpointId,
         )),
