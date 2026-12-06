@@ -418,10 +418,10 @@ void main() {
         );
         expect(find.text('Total 2 unit'), findsOneWidget);
 
-        // 4. Section 3: RUTE (Route with single location when identical)
+        // 4. Section 3: RUTE (Route with single location when identical) & TAHAP OPERASIONAL
         expect(find.text('RUTE'), findsOneWidget);
         expect(find.text('Balikpapan'), findsOneWidget);
-        expect(find.byIcon(AppIcons.locationOutline), findsWidgets);
+        expect(find.text('TAHAP OPERASIONAL'), findsOneWidget);
       },
     );
 

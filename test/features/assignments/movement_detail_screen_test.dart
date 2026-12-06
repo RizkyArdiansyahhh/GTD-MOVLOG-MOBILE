@@ -113,7 +113,7 @@ void main() {
         // Verify popped back and snackbar shown
         expect(find.text('Lapor Lashing'), findsNothing);
         expect(
-          find.text('Draft laporan berhasil disimpan di HP'),
+          find.text('Draft laporan berhasil disimpan ke server'),
           findsOneWidget,
         );
       },
