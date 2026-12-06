@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/gtd_card.dart';
 
 class QuantityTruckProgressItem {
   const QuantityTruckProgressItem({
@@ -17,8 +16,6 @@ class QuantityTruckProgressItem {
   final bool isReported;
 }
 
-/// Presentation card displaying quantity-based trucking progress
-/// (e.g. "65 Ton / 100 Ton - 65%") rather than simple truck unit counts.
 class QuantityProgressCard extends StatelessWidget {
   const QuantityProgressCard({
     super.key,
@@ -26,12 +23,14 @@ class QuantityProgressCard extends StatelessWidget {
     required this.reportedQuantity,
     this.unit = 'Ton',
     this.trucks = const [],
+    this.isWaterborne = false,
   });
 
   final double totalQuantity;
   final double reportedQuantity;
   final String unit;
   final List<QuantityTruckProgressItem> trucks;
+  final bool isWaterborne;
 
   @override
   Widget build(BuildContext context) {
@@ -40,184 +39,137 @@ class QuantityProgressCard extends StatelessWidget {
         : 0.0;
     final percentage = (progress * 100).toInt();
 
-    return GtdCard(
-      padding: const EdgeInsets.all(AppSpacing.md),
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F6F8),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      padding: const EdgeInsets.fromLTRB(6, 10, 6, 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header Row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.scale_rounded,
-                      size: 20,
-                      color: AppColors.primary,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'PROGRESS MUATAN (TONNAGE)',
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.statusSuccessSoft,
+                    borderRadius: AppRadius.borderPill,
+                  ),
+                  child: Text(
+                    '$percentage%',
+                    style: AppTypography.labelSmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      color: AppColors.statusSuccessDark,
                     ),
                   ),
-                  const SizedBox(width: AppSpacing.sm + 2),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'PROGRESS MUATAN (TONNAGE)',
-                        style: AppTypography.labelSmall.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 11.5,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 0.5,
-                        ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Metric Display
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      reportedQuantity.toStringAsFixed(1),
+                      style: AppTypography.displayLarge.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Akumulasi Pengiriman Truk',
-                        style: AppTypography.headlineMedium.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '/ ${totalQuantity.toStringAsFixed(1)} $unit',
+                      style: AppTypography.bodyMedium.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
                       ),
-                    ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Tersisa ${(totalQuantity - reportedQuantity).clamp(0, totalQuantity).toStringAsFixed(1)} $unit',
+                      style: AppTypography.labelSmall.copyWith(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: AppColors.surfaceMuted,
+                    valueColor: const AlwaysStoppedAnimation<Color>(
+                      AppColors.statusSuccess,
+                    ),
                   ),
+                ),
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Divider(height: 1, color: AppColors.borderSubtle),
+                ),
+
+                if (trucks.isEmpty) ...[
+                  Text(
+                    isWaterborne
+                        ? 'Belum ada tongkang yang terdaftar'
+                        : 'Belum ada armada truk yang terdaftar',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ] else ...[
+                  for (int i = 0; i < trucks.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 6),
+                    _buildTruckProgressRow(
+                      truckName: trucks[i].truckName,
+                      tonnage: trucks[i].tonnage,
+                      percent: totalQuantity > 0
+                          ? ((trucks[i].tonnage / totalQuantity) * 100).toInt()
+                          : 0,
+                      isReported: trucks[i].isReported,
+                    ),
+                  ],
                 ],
-              ),
-              // Percentage Badge
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.statusSuccess.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.statusSuccess.withValues(alpha: 0.3),
-                    width: 1,
-                  ),
-                ),
-                child: Text(
-                  '$percentage%',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                    color: AppColors.statusSuccess,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.md + 2),
-
-          // Big Metric Display
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                reportedQuantity.toStringAsFixed(1),
-                style: AppTypography.displayLarge.copyWith(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                '/ ${totalQuantity.toStringAsFixed(1)} $unit',
-                style: AppTypography.bodyMedium.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Tersisa ${(totalQuantity - reportedQuantity).clamp(0, totalQuantity).toStringAsFixed(1)} $unit',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          // Linear Progress Bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 10,
-              backgroundColor: AppColors.border,
-              valueColor: const AlwaysStoppedAnimation<Color>(
-                AppColors.statusSuccess,
-              ),
+              ],
             ),
           ),
-
-          const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1, color: AppColors.border),
-          const SizedBox(height: AppSpacing.sm + 2),
-
-          // Breakdown per real truck rows
-          Text(
-            'Rincian per Armada Truk:',
-            style: AppTypography.labelSmall.copyWith(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          if (trucks.isEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Text(
-                'Belum ada armada truk yang terdaftar',
-                style: AppTypography.labelSmall.copyWith(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
-          ] else ...[
-            for (final truck in trucks)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: _buildTruckProgressRow(
-                  truckName: truck.truckName,
-                  tonnage: truck.tonnage,
-                  percent: totalQuantity > 0
-                      ? ((truck.tonnage / totalQuantity) * 100).toInt()
-                      : 0,
-                  isReported: truck.isReported,
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -229,51 +181,40 @@ class QuantityProgressCard extends StatelessWidget {
     required int percent,
     required bool isReported,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: isReported ? const Color(0xFFF8FAFC) : AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isReported
-              ? AppColors.statusSuccess.withValues(alpha: 0.3)
-              : AppColors.border,
+    return Row(
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isReported ? AppColors.statusSuccess : AppColors.border,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isReported
-                ? Icons.check_circle_rounded
-                : Icons.radio_button_unchecked_rounded,
-            size: 18,
-            color: isReported ? AppColors.statusSuccess : AppColors.textSecondary,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              truckName,
-              style: AppTypography.labelSmall.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            truckName,
+            style: AppTypography.bodyMedium.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          Text(
-            isReported
-                ? '${tonnage.toStringAsFixed(1)} $unit ($percent%)'
-                : 'Belum Selesai (${tonnage.toStringAsFixed(1)} $unit)',
-            style: AppTypography.labelSmall.copyWith(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: isReported ? AppColors.primary : AppColors.textSecondary,
-            ),
+        ),
+        Text(
+          isReported
+              ? '${tonnage.toStringAsFixed(1)} $unit ($percent%)'
+              : 'Belum Selesai (${tonnage.toStringAsFixed(1)} $unit)',
+          style: AppTypography.labelSmall.copyWith(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: isReported ? AppColors.textPrimary : AppColors.textSecondary,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

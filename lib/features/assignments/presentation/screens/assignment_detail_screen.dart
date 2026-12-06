@@ -18,7 +18,6 @@ import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../../master_data/presentation/providers/master_data_providers.dart';
 import '../../../reports/presentation/models/mock_report_task.dart';
-import '../../../reports/presentation/providers/report_providers.dart';
 import '../../../reports/presentation/screens/report_task_form_screen.dart';
 import '../../domain/entities/assignment.dart';
 import '../../domain/entities/assignment_activity.dart';
