@@ -16,6 +16,7 @@ class GtdStatusBadge extends StatelessWidget {
     this.textColor,
     this.fontSize,
     this.padding,
+    this.showDot = true,
   });
 
   /// Status identifier (e.g. 'pending', 'assigned', 'in_transit', 'delivered', 'cancelled', 'failed')
@@ -36,6 +37,9 @@ class GtdStatusBadge extends StatelessWidget {
   /// Custom padding override
   final EdgeInsetsGeometry? padding;
 
+  /// Whether to display the leading status indicator dot
+  final bool showDot;
+
   @override
   Widget build(BuildContext context) {
     final effectiveLabel = label ?? _formatStatusLabel(status);
@@ -46,8 +50,8 @@ class GtdStatusBadge extends StatelessWidget {
       padding:
           padding ??
           const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm + 2,
-            vertical: AppSpacing.xs,
+            horizontal: AppSpacing.sm + 3,
+            vertical: AppSpacing.xs + 1,
           ),
       decoration: BoxDecoration(
         color: effectiveBgColor,
@@ -56,21 +60,23 @@ class GtdStatusBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: effectiveFgColor,
-              shape: BoxShape.circle,
+          if (showDot) ...[
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: effectiveFgColor,
+                shape: BoxShape.circle,
+              ),
             ),
-          ),
-          const SizedBox(width: AppSpacing.xs + 2),
+            const SizedBox(width: AppSpacing.xs + 2),
+          ],
           Text(
             effectiveLabel,
             style: AppTypography.labelSmall.copyWith(
-              fontSize: fontSize ?? 12,
+              fontSize: fontSize ?? 11.5,
               color: effectiveFgColor,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -86,8 +92,11 @@ class GtdStatusBadge extends StatelessWidget {
         return 'Assigned';
       case 'in_transit':
       case 'intransit':
+      case 'in_progress':
         return 'In Transit';
       case 'delivered':
+      case 'completed':
+      case 'selesai':
         return 'Delivered';
       case 'cancelled':
       case 'canceled':
@@ -102,38 +111,44 @@ class GtdStatusBadge extends StatelessWidget {
   static Color _getBackgroundColor(String status) {
     switch (status.toLowerCase().replaceAll('-', '_')) {
       case 'pending':
-        return AppColors.statusPending.withValues(alpha: 0.15);
+        return AppColors.statusWarningSoft;
       case 'assigned':
-        return AppColors.primary.withValues(alpha: 0.1);
+        return AppColors.primarySoft;
       case 'in_transit':
       case 'intransit':
-        return AppColors.statusInTransit.withValues(alpha: 0.15);
+      case 'in_progress':
+        return AppColors.statusInTransitSoft;
       case 'delivered':
-        return AppColors.statusSuccess.withValues(alpha: 0.15);
+      case 'completed':
+      case 'selesai':
+        return AppColors.statusSuccessSoft;
       case 'cancelled':
       case 'canceled':
       case 'failed':
-        return AppColors.statusError.withValues(alpha: 0.15);
+        return AppColors.statusErrorSoft;
       default:
-        return AppColors.border;
+        return AppColors.surfaceMuted;
     }
   }
 
   static Color _getTextColor(String status) {
     switch (status.toLowerCase().replaceAll('-', '_')) {
       case 'pending':
-        return AppColors.secondaryVariant;
+        return AppColors.statusWarning;
       case 'assigned':
         return AppColors.primary;
       case 'in_transit':
       case 'intransit':
+      case 'in_progress':
         return AppColors.statusInTransit;
       case 'delivered':
-        return AppColors.statusSuccess;
+      case 'completed':
+      case 'selesai':
+        return AppColors.statusSuccessDark;
       case 'cancelled':
       case 'canceled':
       case 'failed':
-        return AppColors.statusError;
+        return AppColors.statusErrorDark;
       default:
         return AppColors.textPrimary;
     }

@@ -6,7 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 
 /// Button visual variants for GTD UI Kit.
-enum GtdButtonVariant { primary, secondary, outline, text }
+enum GtdButtonVariant { primary, secondary, outline, text, danger }
 
 /// Reusable action button component for GTD Logistics App.
 class GtdButton extends StatelessWidget {
@@ -19,6 +19,7 @@ class GtdButton extends StatelessWidget {
     this.isLoading = false,
     this.width,
     this.height = 48.0,
+    this.borderRadius,
   });
 
   final String label;
@@ -28,6 +29,7 @@ class GtdButton extends StatelessWidget {
   final bool isLoading;
   final double? width;
   final double height;
+  final BorderRadius? borderRadius;
 
   bool get _isDisabled => onPressed == null || isLoading;
 
@@ -43,6 +45,8 @@ class GtdButton extends StatelessWidget {
   }
 
   Widget _buildButtonChild(BuildContext context) {
+    final radius = borderRadius ?? AppRadius.borderXs;
+
     switch (variant) {
       case GtdButtonVariant.primary:
         return ElevatedButton(
@@ -50,9 +54,10 @@ class GtdButton extends StatelessWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primary,
             foregroundColor: Colors.white,
-            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.5),
-            disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+            elevation: 0,
+            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
+            disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+            shape: RoundedRectangleBorder(borderRadius: radius),
           ),
           child: _buildContent(context, Colors.white),
         );
@@ -63,11 +68,30 @@ class GtdButton extends StatelessWidget {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.secondary,
             foregroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.secondary.withValues(alpha: 0.5),
-            disabledForegroundColor: AppColors.primary.withValues(alpha: 0.5),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+            elevation: 0,
+            disabledBackgroundColor: AppColors.secondary.withValues(
+              alpha: 0.45,
+            ),
+            disabledForegroundColor: AppColors.primary.withValues(alpha: 0.55),
+            shape: RoundedRectangleBorder(borderRadius: radius),
           ),
           child: _buildContent(context, AppColors.primary),
+        );
+
+      case GtdButtonVariant.danger:
+        return ElevatedButton(
+          onPressed: _isDisabled ? null : onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.statusError,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            disabledBackgroundColor: AppColors.statusError.withValues(
+              alpha: 0.45,
+            ),
+            disabledForegroundColor: Colors.white.withValues(alpha: 0.8),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+          ),
+          child: _buildContent(context, Colors.white),
         );
 
       case GtdButtonVariant.outline:
@@ -75,11 +99,12 @@ class GtdButton extends StatelessWidget {
           onPressed: _isDisabled ? null : onPressed,
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.primary,
+            backgroundColor: AppColors.surface,
             side: BorderSide(
               color: _isDisabled ? AppColors.border : AppColors.primary,
-              width: 1.5,
+              width: 1.2,
             ),
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+            shape: RoundedRectangleBorder(borderRadius: radius),
           ),
           child: _buildContent(
             context,
@@ -92,7 +117,7 @@ class GtdButton extends StatelessWidget {
           onPressed: _isDisabled ? null : onPressed,
           style: TextButton.styleFrom(
             foregroundColor: AppColors.primary,
-            shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+            shape: RoundedRectangleBorder(borderRadius: radius),
           ),
           child: _buildContent(
             context,

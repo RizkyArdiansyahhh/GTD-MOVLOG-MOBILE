@@ -16,6 +16,7 @@ class AssignmentActivity {
     this.movementId,
     this.isPendingCompletion = false,
     this.templateSnapshotJson,
+    this.assignedPicUserIds,
   });
 
   final String id;
@@ -30,6 +31,16 @@ class AssignmentActivity {
   final String? movementId;
   final bool isPendingCompletion;
   final String? templateSnapshotJson;
+  final List<String>? assignedPicUserIds;
+
+  /// Returns whether [userId] is assigned as PIC for this stage.
+  /// When [assignedPicUserIds] is null (e.g. legacy mock fixtures), returns true.
+  bool isUserAssignedPic(String? userId) {
+    final picIds = assignedPicUserIds;
+    if (picIds == null) return true;
+    if (userId == null || userId.isEmpty) return false;
+    return picIds.contains(userId);
+  }
 
   TemplateSnapshot? get template => templateSnapshotJson != null
       ? TemplateSnapshot.fromJsonString(templateSnapshotJson!)

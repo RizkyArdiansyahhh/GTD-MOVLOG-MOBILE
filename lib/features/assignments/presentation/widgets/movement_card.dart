@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_assets.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../shared/widgets/gtd_card.dart';
 import '../../../reports/domain/entities/template_snapshot.dart';
 import '../../domain/entities/movement.dart';
 
-/// Ultra-clean presentation card for an armada (Movement) in the Shipment Detail screen.
-/// Displays armada identity, lineage, status, and direct action to open the report form.
+/// Clean Gojek-style fleet card (Tongkang or Truck) in Shipment Detail.
+///
+/// The entire card is tappable with zero bulky text buttons:
+/// - Left: rounded-square container with crisp Truck/Tongkang icon
+/// - Middle: armada name + compact status pill + concise metadata line
+/// - Right: subtle delete icon (when eligible) and clean chevron/lock indicator
 class MovementCard extends StatelessWidget {
   const MovementCard({
     super.key,
@@ -18,6 +23,9 @@ class MovementCard extends StatelessWidget {
     this.parentMovementName,
     required this.onReportPressed,
     this.onCardTapped,
+    this.onDeletePressed,
+    this.isDisabled = false,
+    this.unit,
   });
 
   final Movement movement;
@@ -26,194 +34,174 @@ class MovementCard extends StatelessWidget {
   final String? parentMovementName;
   final VoidCallback onReportPressed;
   final VoidCallback? onCardTapped;
+  final VoidCallback? onDeletePressed;
+  final bool isDisabled;
+  final String? unit;
 
   @override
   Widget build(BuildContext context) {
     final isCompleted = movement.status == 'completed';
     final isInProgress = movement.status == 'in_progress';
-    final isTruck = movement.movementType.toUpperCase() == 'TRUCK';
+    final typeUpper = movement.movementType.toUpperCase();
+    final isTruck =
+        typeUpper == 'TRUCK' ||
+        typeUpper == 'HAULING' ||
+        (sequence >= 3 && typeUpper != 'TONGKANG' && typeUpper != 'TRANSFER');
 
-    return GtdCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      borderColor: isInProgress
-          ? AppColors.primary.withValues(alpha: 0.25)
-          : AppColors.border,
-      child: InkWell(
-        onTap: onCardTapped ?? onReportPressed,
-        borderRadius: AppRadius.borderSm,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Row 1: Armada Identity & Status Badge (Clean, scannable, no large repetitive icon)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        movement.movementName,
-                        style: AppTypography.headlineMedium.copyWith(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(
-                            isCompleted
-                                ? Icons.check_circle_outline_rounded
-                                : (isTruck
-                                      ? Icons.local_shipping_outlined
-                                      : Icons.directions_boat_outlined),
-                            size: 13.5,
-                            color: isCompleted
-                                ? AppColors.statusSuccess
-                                : AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              parentMovementName != null &&
-                                      parentMovementName!.isNotEmpty
-                                  ? '${isTruck ? "Truk" : "Tongkang"} • Asal: $parentMovementName'
-                                  : (isTruck
-                                        ? 'Armada Truk Darat'
-                                        : 'Armada Tongkang / LCT'),
-                              style: AppTypography.bodyMedium.copyWith(
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: isCompleted
-                        ? AppColors.statusSuccess.withValues(alpha: 0.1)
-                        : (isInProgress
-                              ? AppColors.secondaryVariant.withValues(
-                                  alpha: 0.15,
-                                )
-                              : AppColors.background),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(
-                      color: isCompleted
-                          ? AppColors.statusSuccess.withValues(alpha: 0.3)
-                          : (isInProgress
-                                ? AppColors.secondaryVariant.withValues(
-                                    alpha: 0.4,
-                                  )
-                                : AppColors.border),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Text(
-                    isCompleted
-                        ? 'Selesai'
-                        : (isInProgress ? 'Dalam Proses' : 'Belum Lapor'),
-                    style: AppTypography.labelSmall.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: isCompleted
-                          ? AppColors.statusSuccess
-                          : (isInProgress
-                                ? AppColors.secondaryVariant
-                                : AppColors.textSecondary),
-                    ),
-                  ),
+    final badgeLabel = isCompleted
+        ? 'Selesai'
+        : (isInProgress ? 'Dalam Proses' : 'Belum Lapor');
+    final badgeBg = isCompleted
+        ? const Color(0xFFF1F5F9)
+        : (isInProgress ? AppColors.primarySoft : const Color(0xFFF8FAFC));
+    final badgeFg = isCompleted
+        ? AppColors.textSecondary
+        : (isInProgress ? AppColors.primary : AppColors.textMuted);
+
+    final allocQty = movement.allocatedQuantity;
+    final unitLabel = (unit?.trim().isNotEmpty ?? false) ? unit!.trim() : 'Ton';
+    final allocSuffix = (allocQty != null && allocQty > 0)
+        ? ' • Alokasi ${allocQty % 1 == 0 ? allocQty.toInt() : allocQty.toStringAsFixed(1)} $unitLabel'
+        : '';
+
+    final subtitleText =
+        parentMovementName != null && parentMovementName!.isNotEmpty
+        ? 'Asal: $parentMovementName$allocSuffix'
+        : '${isCompleted ? "Semua laporan selesai" : "Ketuk untuk isi laporan"}$allocSuffix';
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDisabled ? const Color(0xFFF8FAFC) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderSubtle),
+        boxShadow: isDisabled
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
-            ),
-
-            const SizedBox(height: 8),
-            const Divider(height: 1, color: AppColors.border),
-            const SizedBox(height: 8),
-
-            // Row 2: Task-report count & Refined, compact primary action button
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.assignment_outlined,
-                      size: 14,
-                      color: AppColors.textSecondary,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: isDisabled ? null : (onCardTapped ?? onReportPressed),
+          borderRadius: BorderRadius.circular(16),
+          child: Opacity(
+            opacity: isDisabled ? 0.6 : 1.0,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              child: Row(
+                children: [
+                  // Left soft rounded-square icon avatar
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(width: 5),
-                    Text(
-                      isCompleted ? 'Semua laporan selesai' : '5 laporan tugas',
-                      style: AppTypography.bodyMedium.copyWith(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
+                    alignment: Alignment.center,
+                    child: AppAssetIcon(
+                      assetPath: isTruck
+                          ? AppAssets.truckIconPath
+                          : AppAssets.bargeIconPath,
+                      size: 40,
+                      cacheWidth: 144,
+                      fallbackIcon: isTruck ? AppIcons.truck : AppIcons.vessel,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+
+                  // Middle: Armada Name + Compact Status Pill + Metadata
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                movement.movementName,
+                                style: AppTypography.titleMedium.copyWith(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeBg,
+                                borderRadius: AppRadius.borderPill,
+                              ),
+                              child: Text(
+                                badgeLabel,
+                                style: AppTypography.labelSmall.copyWith(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: badgeFg,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitleText,
+                          style: AppTypography.bodySmall.copyWith(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  // Right: Subtle Delete Icon (optional) + Chevron / Lock
+                  if (onDeletePressed != null &&
+                      !isDisabled &&
+                      !isCompleted) ...[
+                    Tooltip(
+                      message: 'Hapus armada',
+                      child: InkWell(
+                        onTap: onDeletePressed,
+                        borderRadius: BorderRadius.circular(10),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
                       ),
                     ),
                   ],
-                ),
-                ElevatedButton(
-                  onPressed: onReportPressed,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isCompleted
-                        ? AppColors.surface
-                        : AppColors.primary,
-                    foregroundColor: isCompleted
-                        ? AppColors.textPrimary
-                        : Colors.white,
-                    elevation: 0,
-                    side: BorderSide(
-                      color: isCompleted ? AppColors.border : AppColors.primary,
-                      width: 1.0,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    minimumSize: const Size(0, 32),
+                  Icon(
+                    isDisabled ? AppIcons.lock : Icons.chevron_right_rounded,
+                    size: isDisabled ? 18 : 22,
+                    color: AppColors.textMuted,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        isCompleted ? 'Lihat Laporan' : 'Buka Task Laporan',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        isCompleted
-                            ? Icons.arrow_forward_ios_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 12,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

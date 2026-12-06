@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
+import 'app_icons.dart';
 import 'app_radius.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
@@ -19,8 +20,12 @@ abstract class AppTheme {
         .copyWith(
           displayLarge: AppTypography.displayLarge,
           headlineMedium: AppTypography.headlineMedium,
+          titleLarge: AppTypography.titleLarge,
+          titleMedium: AppTypography.titleMedium,
+          titleSmall: AppTypography.titleSmall,
           bodyLarge: AppTypography.bodyLarge,
           bodyMedium: AppTypography.bodyMedium,
+          bodySmall: AppTypography.bodySmall,
           labelSmall: AppTypography.labelSmall,
         );
 
@@ -37,26 +42,78 @@ abstract class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.background,
       textTheme: textTheme,
+      iconTheme: const IconThemeData(
+        color: AppColors.textPrimary,
+        size: AppIconSize.card,
+        fill: 0.0,
+        weight: 400.0,
+        opticalSize: 24.0,
+      ),
+      primaryIconTheme: const IconThemeData(
+        color: Colors.white,
+        size: AppIconSize.card,
+        fill: 0.0,
+        weight: 400.0,
+        opticalSize: 24.0,
+      ),
+      dividerTheme: const DividerThemeData(
+        color: AppColors.borderSubtle,
+        thickness: 1,
+        space: 1,
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        iconTheme: const IconThemeData(
+          color: Colors.white,
+          size: AppIconSize.nav,
+          fill: 0.0,
+          weight: 400.0,
+          opticalSize: 24.0,
+        ),
+        actionsIconTheme: const IconThemeData(
+          color: Colors.white,
+          size: AppIconSize.nav,
+          fill: 0.0,
+          weight: 400.0,
+          opticalSize: 24.0,
+        ),
         titleTextStyle: AppTypography.headlineMedium.copyWith(
           color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
+          elevation: 0,
           minimumSize: const Size.fromHeight(48),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
+            vertical: AppSpacing.sm2,
           ),
-          shape: RoundedRectangleBorder(borderRadius: AppRadius.borderSm),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.borderXs),
           textStyle: AppTypography.buttonText,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          minimumSize: const Size.fromHeight(48),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm2,
+          ),
+          side: const BorderSide(color: AppColors.border, width: 1.2),
+          shape: const RoundedRectangleBorder(borderRadius: AppRadius.borderXs),
+          textStyle: AppTypography.buttonText.copyWith(
+            color: AppColors.primary,
+          ),
         ),
       ),
       cardTheme: const CardThemeData(
@@ -64,32 +121,50 @@ abstract class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.borderMd,
+          borderRadius: AppRadius.borderCard,
           side: BorderSide(color: AppColors.border, width: 1),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.surfaceSubtle,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm + 6,
+          vertical: 14,
         ),
-        border: OutlineInputBorder(
-          borderRadius: AppRadius.borderSm,
-          borderSide: const BorderSide(color: AppColors.border),
+        hintStyle: AppTypography.bodyMedium.copyWith(
+          color: AppColors.textMuted,
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderSm,
-          borderSide: const BorderSide(color: AppColors.border),
+        border: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.border),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderSm,
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        enabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.border),
         ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: AppRadius.borderSm,
-          borderSide: const BorderSide(color: AppColors.statusError),
+        disabledBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.borderSubtle),
+        ),
+        focusedBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+        errorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.statusError),
+        ),
+        focusedErrorBorder: const OutlineInputBorder(
+          borderRadius: AppRadius.borderXs,
+          borderSide: BorderSide(color: AppColors.statusError, width: 1.5),
         ),
       ),
     );
