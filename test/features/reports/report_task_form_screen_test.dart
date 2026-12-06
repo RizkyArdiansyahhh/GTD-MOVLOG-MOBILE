@@ -135,7 +135,7 @@ void main() {
       expect(find.text('ITEM CARGO (PACKING LIST)'), findsOneWidget);
     });
 
-    testWidgets('Step 3 shows unavailable state when packing list from server is empty and blocks submit', (
+    testWidgets('Step 3 allows submission when packing list from server is empty (Point 5)', (
       WidgetTester tester,
     ) async {
       final emptyRepo = _EmptyPackingReportRepository();
@@ -164,12 +164,13 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      // Packing list unavailable banner must NOT block empty-item sessions
       expect(
         find.text('Data item packing list tidak tersedia dari server. Pelaporan kargo truk tidak dapat diselesaikan.'),
-        findsOneWidget,
+        findsNothing,
       );
 
-      // Attempting to submit report without packing list item selected
+      // Submitting report without packing list item succeeds without blocking snackbar
       final submitBtn = find.text('Simpan Laporan');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
@@ -177,7 +178,7 @@ void main() {
 
       expect(
         find.text('Item packing list dari server wajib dipilih.'),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
