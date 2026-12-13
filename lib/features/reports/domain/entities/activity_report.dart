@@ -24,6 +24,8 @@ class ActivityReport {
     this.syncedAt,
     this.templateSnapshot,
     this.version = 1,
+    this.bongkarStatus,
+    this.dischargeSessionsCount = 0,
   });
 
   final String assignmentId;
@@ -47,6 +49,8 @@ class ActivityReport {
   final String? syncedAt;
   final TemplateSnapshot? templateSnapshot;
   final int version;
+  final String? bongkarStatus;
+  final int dischargeSessionsCount;
 
   ActivityReport copyWith({
     List<String>? photoPaths,

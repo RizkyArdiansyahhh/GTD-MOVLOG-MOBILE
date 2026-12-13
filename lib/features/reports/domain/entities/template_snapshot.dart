@@ -114,6 +114,7 @@ class ReportActionSnapshot {
     this.movementType,
     this.isRepeatable = false,
     this.gateRule,
+    this.mode,
     this.fields = const [],
     this.photoSlots = const [],
   });
@@ -130,6 +131,7 @@ class ReportActionSnapshot {
       movementType: map['movement_type'] as String?,
       isRepeatable: map['is_repeatable'] as bool? ?? false,
       gateRule: map['gate_rule'] as String?,
+      mode: map['mode'] as String?,
       fields: rawFields
           .map((f) => TemplateFieldSnapshot.fromMap(f as Map<String, dynamic>))
           .toList(),
@@ -146,6 +148,7 @@ class ReportActionSnapshot {
   final String? movementType;
   final bool isRepeatable;
   final String? gateRule;
+  final String? mode;
   final List<TemplateFieldSnapshot> fields;
   final List<PhotoSlotSnapshot> photoSlots;
 }
