@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Clean monochrome logistics shipping box icon for Android status bar -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,2L3,6.5V17.5L12,22L21,17.5V6.5L12,2ZM12,4.24L18.4,7.44L12,10.64L5.6,7.44L12,4.24ZM5,9.38L11,12.38V19.26L5,16.26V9.38ZM13,19.26V12.38L19,9.38V16.26L13,19.26Z" />
+</vector>
