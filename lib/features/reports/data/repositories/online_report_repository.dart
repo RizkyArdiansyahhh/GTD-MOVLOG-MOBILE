@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
+
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/id_generator.dart';
 import '../../domain/entities/activity_report.dart';
 import '../../domain/entities/discharge_progress_log_entity.dart';
+import '../../domain/entities/discharge_session_entity.dart';
+import '../../domain/entities/pbm_trip_entity.dart';
 import '../../domain/entities/packing_list_item.dart';
 import '../../domain/entities/template_snapshot.dart';
 import '../../domain/repositories/report_repository.dart';
@@ -15,9 +19,11 @@ import '../../domain/repositories/report_repository.dart';
 /// Sends all report drafts, photos, completions, and discharge progress directly
 /// to PostgreSQL via the Sanctum REST API with zero SQLite reads or outbox queues.
 class OnlineReportRepository implements ReportRepository {
-  OnlineReportRepository(this._apiClient);
+  OnlineReportRepository(this._apiClient, {Directory? unsentDraftDir})
+    : _unsentDraftDir = unsentDraftDir;
 
   final ApiClient _apiClient;
+  final Directory? _unsentDraftDir;
 
   /// Tracks latest authoritative `version` per report key in memory for OCC checks.
   final Map<String, int> _knownVersions = {};
@@ -28,13 +34,13 @@ class OnlineReportRepository implements ReportRepository {
 
   /// Retry-safe attempt caches preserving X-Idempotency-Key and timestamps on network/5xx failures.
   final Map<String, ({String sig, String key, String eventAt, int baseVersion})>
-      _pendingDraftAttempts = {};
+  _pendingDraftAttempts = {};
   final Map<String, ({String eventId, String capturedAt})>
-      _pendingPhotoAttempts = {};
+  _pendingPhotoAttempts = {};
   final Map<String, ({String key, int baseVersion})>
-      _pendingCompletionAttempts = {};
+  _pendingCompletionAttempts = {};
   final Map<String, ({String key, String clientEventId, String eventAt})>
-      _pendingDischargeAttempts = {};
+  _pendingDischargeAttempts = {};
 
   bool _isRetryableFailure(ApiException e) =>
       e.isNetworkError ||
@@ -46,7 +52,11 @@ class OnlineReportRepository implements ReportRepository {
   String _versionKey(String checkpointId, String movementId, bool isGeneral) =>
       isGeneral ? '$checkpointId:GENERAL' : '$checkpointId:$movementId';
 
-  bool _isGeneralContext(String movementId, String? reportId, String? checkpointId) {
+  bool _isGeneralContext(
+    String movementId,
+    String? reportId,
+    String? checkpointId,
+  ) {
     return movementId.isEmpty ||
         movementId == 'general' ||
         (checkpointId != null && movementId == checkpointId) ||
@@ -90,7 +100,7 @@ class OnlineReportRepository implements ReportRepository {
       final raw = Map<String, dynamic>.from(item);
       final createdBy = raw['created_by'] is Map
           ? (raw['created_by']['name']?.toString() ??
-              raw['created_by']['id']?.toString())
+                raw['created_by']['id']?.toString())
           : raw['created_by']?.toString();
 
       return DischargeProgressLogEntity(
@@ -99,7 +109,9 @@ class OnlineReportRepository implements ReportRepository {
         movementId: movementId,
         reportId: raw['report_id']?.toString() ?? '',
         quantity: (raw['quantity'] as num?)?.toDouble() ?? 0.0,
-        eventAt: raw['event_at']?.toString() ?? DateTime.now().toUtc().toIso8601String(),
+        eventAt:
+            raw['event_at']?.toString() ??
+            DateTime.now().toUtc().toIso8601String(),
         notes: raw['notes']?.toString(),
         clientEventId: raw['client_event_id']?.toString(),
         createdBy: createdBy,
@@ -126,7 +138,8 @@ class OnlineReportRepository implements ReportRepository {
     }
 
     final session = sessionRes.data!;
-    final isGeneral = activityId.contains('-GENERAL') ||
+    final isGeneral =
+        activityId.contains('-GENERAL') ||
         activityId == 'general' ||
         activityId.startsWith('checkpoint_');
 
@@ -146,19 +159,18 @@ class OnlineReportRepository implements ReportRepository {
     Map<String, dynamic>? checkpointMap;
     if (extractedCheckpointId != null) {
       checkpointMap = rawCheckpoints.cast<Map<String, dynamic>?>().firstWhere(
-            (c) => c?['id']?.toString() == extractedCheckpointId,
-            orElse: () => null,
-          );
+        (c) => c?['id']?.toString() == extractedCheckpointId,
+        orElse: () => null,
+      );
     }
     checkpointMap ??= rawCheckpoints.cast<Map<String, dynamic>?>().firstWhere(
-          (c) => c?['id']?.toString() == activityId,
-          orElse: () => null,
-        );
+      (c) => c?['id']?.toString() == activityId,
+      orElse: () => null,
+    );
     checkpointMap ??= rawCheckpoints.cast<Map<String, dynamic>?>().firstWhere(
-          (c) => c?['status']?.toString() == 'in_progress',
-          orElse: () =>
-              rawCheckpoints.isNotEmpty ? rawCheckpoints.first : null,
-        );
+      (c) => c?['status']?.toString() == 'in_progress',
+      orElse: () => rawCheckpoints.isNotEmpty ? rawCheckpoints.first : null,
+    );
 
     final checkpointId =
         checkpointMap?['id']?.toString() ?? extractedCheckpointId ?? activityId;
@@ -245,8 +257,7 @@ class OnlineReportRepository implements ReportRepository {
   Stream<ActivityReport?> watchReportDraft(
     String assignmentId,
     String activityId,
-  ) =>
-      Stream.fromFuture(getReportDraft(assignmentId, activityId));
+  ) => Stream.fromFuture(getReportDraft(assignmentId, activityId));
 
   @override
   Stream<ActivityReport?> watchGeneralReport(String checkpointId) {
@@ -310,16 +321,24 @@ class OnlineReportRepository implements ReportRepository {
     double? latitude,
     double? longitude,
     String? actionKey,
+    bool isDraft = false,
   }) async {
     final isGeneral = _isGeneralContext(movementId, reportId, checkpointId);
     final effectiveMovementId = isGeneral ? 'general' : movementId;
     final key = _versionKey(checkpointId, effectiveMovementId, isGeneral);
 
     double? parsedMovedQuantity;
-    final rawQty = fieldValues['moved_quantity'] ?? fieldValues['quantity'];
+    final rawQty =
+        fieldValues['moved_quantity'] ??
+        fieldValues['quantity'] ??
+        fieldValues['jumlah_dipindah_sesi'] ??
+        fieldValues['jumlah_didischarge_sesi'] ??
+        fieldValues['quantity_moved'] ??
+        fieldValues['jumlah_diterima'];
     if (rawQty != null) {
-      parsedMovedQuantity =
-          double.tryParse(rawQty.toString().replaceAll(',', '').trim());
+      parsedMovedQuantity = double.tryParse(
+        rawQty.toString().replaceAll(',', '').trim(),
+      );
     }
 
     final sortedKeys = fieldValues.keys.toList()..sort();
@@ -330,6 +349,7 @@ class OnlineReportRepository implements ReportRepository {
       'lat': latitude,
       'lng': longitude,
       'actionKey': actionKey,
+      'isDraft': isDraft,
       'movedQty': parsedMovedQuantity,
     });
 
@@ -344,13 +364,19 @@ class OnlineReportRepository implements ReportRepository {
           );
     _pendingDraftAttempts[key] = attempt;
 
+    final rawDeliveryNoteDate = fieldValues['delivery_note_date']
+        ?.toString()
+        .trim();
     final payload = <String, dynamic>{
       'base_version': attempt.baseVersion,
       'fields': fieldValues,
+      if (rawDeliveryNoteDate != null && rawDeliveryNoteDate.isNotEmpty)
+        'delivery_note_date': rawDeliveryNoteDate,
       if (notes != null) 'description': notes,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
       if (actionKey != null) 'action_key': actionKey,
+      if (isDraft) 'is_draft': true,
       if (parsedMovedQuantity != null) 'moved_quantity': parsedMovedQuantity,
       'event_at': attempt.eventAt,
     };
@@ -375,6 +401,7 @@ class OnlineReportRepository implements ReportRepository {
       }
 
       _pendingDraftAttempts.remove(key);
+      await _clearUnsentDraft(key);
 
       final nextVersion = (res.data?['version'] as num?)?.toInt();
       if (nextVersion != null) {
@@ -391,10 +418,109 @@ class OnlineReportRepository implements ReportRepository {
         lastWarnings = const [];
       }
     } on ApiException catch (e) {
-      if (!_isRetryableFailure(e)) {
+      if (_isRetryableFailure(e)) {
+        await _persistUnsentDraft(key, {
+          'sig': attempt.sig,
+          'key': attempt.key,
+          'eventAt': attempt.eventAt,
+          'baseVersion': attempt.baseVersion,
+          'fieldValues': fieldValues,
+          if (notes != null) 'notes': notes,
+          if (latitude != null) 'latitude': latitude,
+          if (longitude != null) 'longitude': longitude,
+          if (actionKey != null) 'actionKey': actionKey,
+        });
+      } else {
         _pendingDraftAttempts.remove(key);
+        await _clearUnsentDraft(key);
       }
       rethrow;
+    }
+  }
+
+  Future<Directory?> _resolveUnsentDraftDir() async {
+    if (_unsentDraftDir != null) return _unsentDraftDir;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      return Directory('${docs.path}/online_unsent_drafts');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  File? _unsentDraftFile(Directory? dir, String key) {
+    if (dir == null) return null;
+    final safeName = key.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    return File('${dir.path}/$safeName.json');
+  }
+
+  Future<void> _persistUnsentDraft(
+    String key,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final dir = await _resolveUnsentDraftDir();
+      if (dir == null) return;
+      if (!dir.existsSync()) {
+        await dir.create(recursive: true);
+      }
+      final file = _unsentDraftFile(dir, key);
+      if (file != null) {
+        await file.writeAsString(jsonEncode(data));
+      }
+    } catch (_) {
+      // Best-effort local draft backup; never block online flow
+    }
+  }
+
+  Future<void> _clearUnsentDraft(String key) async {
+    try {
+      final dir = await _resolveUnsentDraftDir();
+      final file = _unsentDraftFile(dir, key);
+      if (file != null && file.existsSync()) {
+        await file.delete();
+      }
+    } catch (_) {}
+  }
+
+  /// Returns a locally backed-up unsent draft (if any) saved after a retryable
+  /// network/server failure and restores its idempotency key for safe retry.
+  Future<Map<String, dynamic>?> getUnsentDraft({
+    required String checkpointId,
+    required String movementId,
+    String? reportId,
+  }) async {
+    final isGeneral = _isGeneralContext(
+      movementId,
+      reportId ?? '',
+      checkpointId,
+    );
+    final effectiveMovementId = isGeneral ? 'general' : movementId;
+    final key = _versionKey(checkpointId, effectiveMovementId, isGeneral);
+    try {
+      final dir = await _resolveUnsentDraftDir();
+      final file = _unsentDraftFile(dir, key);
+      if (file == null || !file.existsSync()) return null;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map<String, dynamic>) return null;
+      final sig = decoded['sig'] as String?;
+      final eventKey = decoded['key'] as String?;
+      final eventAt = decoded['eventAt'] as String?;
+      final baseVer = (decoded['baseVersion'] as num?)?.toInt();
+      if (sig != null &&
+          eventKey != null &&
+          eventAt != null &&
+          baseVer != null) {
+        _pendingDraftAttempts[key] = (
+          sig: sig,
+          key: eventKey,
+          eventAt: eventAt,
+          baseVersion: baseVer,
+        );
+      }
+      return decoded;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -433,7 +559,7 @@ class OnlineReportRepository implements ReportRepository {
         : '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/report/photos';
 
     final photoSig =
-        '$sessionId:$checkpointId:${isGeneral ? 'general' : movementId}:$fieldKey:$localFilePath';
+    '$sessionId:$checkpointId:${isGeneral ? 'general' : movementId}:$fieldKey:${caption ?? ''}:$localFilePath';
     final attempt = _pendingPhotoAttempts.putIfAbsent(
       photoSig,
       () => (
@@ -454,7 +580,7 @@ class OnlineReportRepository implements ReportRepository {
         latitude: latitude,
         longitude: longitude,
         capturedAt: attempt.capturedAt,
-        idempotencyKey: attempt.eventId,
+        idempotencyKey: IdGenerator.generateUuid(),
       );
 
       if (!res.success) {
@@ -576,8 +702,7 @@ class OnlineReportRepository implements ReportRepository {
   Future<String?> checkVersionConflict({
     required String checkpointId,
     required String movementId,
-  }) async =>
-      null;
+  }) async => null;
 
   @override
   Future<void> recordDischargeProgress({
@@ -588,31 +713,35 @@ class OnlineReportRepository implements ReportRepository {
     DateTime? eventAt,
     String? notes,
     String? clientEventId,
+    String? packingListItemId,
+    String? unit,
   }) async {
-    final attemptSig = '$sessionId:$checkpointId:$movementId:$quantity:${notes ?? ''}';
-    final attempt = _pendingDischargeAttempts.putIfAbsent(
-      attemptSig,
-      () {
-        final uuid = IdGenerator.generateUuid();
-        final resolvedClientEventId = (clientEventId != null && clientEventId.isNotEmpty)
-            ? clientEventId
-            : uuid;
-        // X-Idempotency-Key must strictly conform to UUIDv4 or ULID for HandleIdempotency middleware.
-        final idempotencyUuid = RegExp(
-          r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
-          caseSensitive: false,
-        ).hasMatch(resolvedClientEventId) ||
-                RegExp(r'^[0-7][0-9a-hjkmnp-tv-z]{25}$', caseSensitive: false)
-                    .hasMatch(resolvedClientEventId)
-            ? resolvedClientEventId
-            : uuid;
-        return (
-          key: idempotencyUuid,
-          clientEventId: resolvedClientEventId,
-          eventAt: (eventAt?.toUtc() ?? DateTime.now().toUtc()).toIso8601String(),
-        );
-      },
-    );
+    final attemptSig =
+        '$sessionId:$checkpointId:$movementId:$quantity:${notes ?? ''}:${packingListItemId ?? ''}:${unit ?? ''}';
+    final attempt = _pendingDischargeAttempts.putIfAbsent(attemptSig, () {
+      final uuid = IdGenerator.generateUuid();
+      final resolvedClientEventId =
+          (clientEventId != null && clientEventId.isNotEmpty)
+          ? clientEventId
+          : uuid;
+      // X-Idempotency-Key must strictly conform to UUIDv4 or ULID for HandleIdempotency middleware.
+      final idempotencyUuid =
+          RegExp(
+                r'^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+                caseSensitive: false,
+              ).hasMatch(resolvedClientEventId) ||
+              RegExp(
+                r'^[0-7][0-9a-hjkmnp-tv-z]{25}$',
+                caseSensitive: false,
+              ).hasMatch(resolvedClientEventId)
+          ? resolvedClientEventId
+          : uuid;
+      return (
+        key: idempotencyUuid,
+        clientEventId: resolvedClientEventId,
+        eventAt: (eventAt?.toUtc() ?? DateTime.now().toUtc()).toIso8601String(),
+      );
+    });
 
     try {
       final res = await _apiClient.post<Map<String, dynamic>>(
@@ -621,6 +750,9 @@ class OnlineReportRepository implements ReportRepository {
           'quantity': quantity,
           'event_at': attempt.eventAt,
           if (notes != null) 'notes': notes,
+          if (packingListItemId != null && packingListItemId.isNotEmpty)
+            'packing_list_item_id': packingListItemId,
+          if (unit != null && unit.isNotEmpty) 'unit': unit,
           'client_event_id': attempt.clientEventId,
         },
         idempotencyKey: attempt.key,
@@ -646,14 +778,12 @@ class OnlineReportRepository implements ReportRepository {
   @override
   Stream<List<DischargeProgressLogEntity>> watchDischargeProgressLogs(
     String movementId,
-  ) =>
-      Stream.value(const []);
+  ) => Stream.value(const []);
 
   @override
   Future<List<DischargeProgressLogEntity>> getDischargeProgressLogs(
     String movementId,
-  ) async =>
-      const [];
+  ) async => const [];
 
   @override
   Future<List<PackingListItem>> getPackingListItems(String sessionId) async {
@@ -684,6 +814,233 @@ class OnlineReportRepository implements ReportRepository {
         .toList();
   }
 
+  @override
+  bool get supportsDischargeSessions => true;
+
+  @override
+  Future<DischargeSessionsOverviewEntity> getDischargeSessions({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async {
+    final res = await _apiClient.get<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions',
+    );
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal memuat daftar sesi bongkar.',
+      );
+    }
+    return DischargeSessionsOverviewEntity.fromMap(res.data!);
+  }
+
+  @override
+  Future<DischargeSessionActionResult> createDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    List<Map<String, dynamic>> items = const [],
+    String? notes,
+    String? clientEventId,
+  }) async {
+    final idempKey = (clientEventId != null && clientEventId.isNotEmpty)
+        ? clientEventId
+        : IdGenerator.generateUuid();
+
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions',
+      data: {
+        if (items.isNotEmpty) 'items': items,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+        'client_event_id': idempKey,
+      },
+      idempotencyKey: idempKey,
+    );
+
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal membuka sesi bongkar.',
+      );
+    }
+
+    return _parseSessionActionResult(res.data!, res.warnings);
+  }
+
+  @override
+  Future<DischargeSessionActionResult> updateDischargeSessionItems({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    List<Map<String, dynamic>> addItems = const [],
+    List<Map<String, dynamic>> replaceItems = const [],
+    List<String> removeLogIds = const [],
+    String? notes,
+  }) async {
+    final res = await _apiClient.patch<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions/$dischargeSessionId/items',
+      data: {
+        'base_version': baseVersion,
+        if (addItems.isNotEmpty) 'add_items': addItems,
+        if (replaceItems.isNotEmpty) 'replace_items': replaceItems,
+        if (removeLogIds.isNotEmpty) 'remove_log_ids': removeLogIds,
+        if (notes != null) 'notes': notes,
+      },
+    );
+
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal memperbarui item sesi bongkar.',
+      );
+    }
+
+    return _parseSessionActionResult(res.data!, res.warnings);
+  }
+
+  @override
+  Future<DischargeSessionActionResult> closeDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions/$dischargeSessionId/close',
+      data: {'base_version': baseVersion},
+    );
+
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal menutup sesi bongkar.',
+      );
+    }
+
+    return _parseSessionActionResult(res.data!, res.warnings);
+  }
+
+  @override
+  Future<DischargeSessionActionResult> voidDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    required String voidReason,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions/$dischargeSessionId/void',
+      data: {'base_version': baseVersion, 'void_reason': voidReason},
+    );
+
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal membatalkan sesi bongkar.',
+      );
+    }
+
+    return _parseSessionActionResult(res.data!, res.warnings);
+  }
+
+  @override
+  Future<String> finishBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions/finish-bongkar',
+    );
+    if (!res.success) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal menyelesaikan bongkar.',
+      );
+    }
+    return res.data?['bongkar_status']?.toString() ?? 'FINISHED';
+  }
+
+  @override
+  Future<String> reopenBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String reopenReason,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/discharge-sessions/reopen-bongkar',
+      data: {'reopen_reason': reopenReason},
+    );
+    if (!res.success) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal membuka kembali bongkar.',
+      );
+    }
+    return res.data?['bongkar_status']?.toString() ?? 'IN_PROGRESS';
+  }
+
+  @override
+  Future<DischargeSessionPhotoEntity> uploadDischargeSessionPhoto({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required String fieldKey,
+    required String filePath,
+    String? caption,
+  }) async {
+    final eventId = IdGenerator.generateUuid();
+    final res = await _apiClient.postMultipart<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/movements/$movementId/report/photos',
+      filePath: filePath,
+      fieldKey: fieldKey,
+      caption: caption,
+      clientEventId: eventId,
+      allowMultiple: true,
+      dischargeSessionId: dischargeSessionId,
+      idempotencyKey: eventId,
+    );
+
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal mengunggah foto sesi bongkar.',
+      );
+    }
+
+    return DischargeSessionPhotoEntity.fromMap(res.data!);
+  }
+
+  DischargeSessionActionResult _parseSessionActionResult(
+    Map<String, dynamic> sessionData,
+    List<Map<String, dynamic>> warningsRaw,
+  ) {
+    final parsedWarnings = warningsRaw
+        .map((w) => DischargeSessionWarning.fromMap(w))
+        .toList();
+
+    return DischargeSessionActionResult(
+      session: DischargeSessionEntity.fromMap(sessionData),
+      bongkarStatus: sessionData['bongkar_status']?.toString() ?? 'IN_PROGRESS',
+      warnings: parsedWarnings,
+    );
+  }
+
   ActivityReport _mapReportJson(
     Map<String, dynamic> rep, {
     required String sessionId,
@@ -695,8 +1052,11 @@ class OnlineReportRepository implements ReportRepository {
     String? activityTitle,
     TemplateSnapshot? templateSnapshot,
   }) {
-    final reportId = rep['id']?.toString() ??
-        (isGeneral ? 'REP-$checkpointId-GENERAL' : 'REP-$checkpointId-$movementId');
+    final reportId =
+        rep['id']?.toString() ??
+        (isGeneral
+            ? 'REP-$checkpointId-GENERAL'
+            : 'REP-$checkpointId-$movementId');
     final version = (rep['version'] as num?)?.toInt() ?? 1;
     final key = _versionKey(
       checkpointId,
@@ -712,19 +1072,49 @@ class OnlineReportRepository implements ReportRepository {
         fieldMap[k.toString()] = v;
       });
     }
+    if (rep['delivery_note_date'] != null &&
+        rep['delivery_note_date'].toString().trim().isNotEmpty &&
+        !fieldMap.containsKey('delivery_note_date')) {
+      fieldMap['delivery_note_date'] = rep['delivery_note_date']
+          .toString()
+          .trim()
+          .split('T')
+          .first;
+    }
+    if (rep['ciqp_record'] is Map) {
+      fieldMap['ciqp_record'] = Map<String, dynamic>.from(
+        rep['ciqp_record'] as Map,
+      );
+    }
+    if (rep['action_statuses'] is Map) {
+      fieldMap['__action_statuses'] = Map<String, dynamic>.from(
+        rep['action_statuses'] as Map,
+      );
+    }
 
     final photoEntities = <ReportPhotoEntity>[];
     final photoPaths = <String>[];
+    final ciqpAvailablePhotos = <Map<String, dynamic>>[];
     final rawPhotos = rep['photos'];
     if (rawPhotos is List) {
       for (final p in rawPhotos.whereType<Map>()) {
         final photo = Map<String, dynamic>.from(p);
         final fieldKey = photo['field_key']?.toString() ?? '';
+        final actionKey = photo['action_key']?.toString() ?? '';
         final photoUrl = photo['photo_url']?.toString() ?? '';
         if (photoUrl.isNotEmpty) {
           photoPaths.add(photoUrl);
           if (fieldKey.isNotEmpty && !fieldMap.containsKey(fieldKey)) {
             fieldMap[fieldKey] = photoUrl;
+          }
+          if (actionKey == 'ciqp' || fieldKey == 'foto_ciqp_approval') {
+            ciqpAvailablePhotos.add({
+              'id': photo['id']?.toString() ?? '',
+              'photo_url': photoUrl,
+              'caption': photo['caption']?.toString(),
+              'client_event_id': photo['client_event_id']?.toString(),
+              'taken_at': photo['taken_at']?.toString(),
+            });
           }
         }
         photoEntities.add(
@@ -740,16 +1130,22 @@ class OnlineReportRepository implements ReportRepository {
         );
       }
     }
+    if (ciqpAvailablePhotos.isNotEmpty) {
+      fieldMap['ciqp_available_photos'] = ciqpAvailablePhotos;
+    }
 
     return ActivityReport(
       assignmentId: sessionId,
       activityId: isGeneral ? 'general' : movementId,
-      activityTitle: activityTitle ??
+      activityTitle:
+          activityTitle ??
           (isGeneral ? 'Laporan Umum Tahap' : 'Laporan Aktivitas'),
       assignmentNumber: assignmentNumber ?? sessionId,
       location: location ?? '',
-      reportDate: rep['event_at']?.toString() ??
+      reportDate:
+          rep['event_at']?.toString() ??
           DateTime.now().toLocal().toString().split(' ')[0],
+      deliveryNoteDate: rep['delivery_note_date']?.toString().split('T').first,
       photoPaths: photoPaths,
       notes: rep['description']?.toString() ?? rep['notes']?.toString() ?? '',
       status: rep['status']?.toString() ?? 'in_progress',
@@ -765,6 +1161,109 @@ class OnlineReportRepository implements ReportRepository {
       syncedAt: rep['updated_at']?.toString(),
       templateSnapshot: templateSnapshot,
       version: version,
+      bongkarStatus: rep['bongkar_status']?.toString(),
+      dischargeSessionsCount:
+          (rep['discharge_sessions_count'] as num?)?.toInt() ?? 0,
     );
+  }
+
+  @override
+  Future<PbmTripsOverviewEntity> getPbmTrips({
+    required String sessionId,
+    required String checkpointId,
+  }) async {
+    final res = await _apiClient.get<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/pbm-trips',
+    );
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal memuat daftar perjalanan PBM.',
+      );
+    }
+    final data = res.data!;
+    final rawTrips = data['trips'] is List ? data['trips'] as List : const [];
+    return PbmTripsOverviewEntity(
+      ciqpCleared: data['ciqp_cleared'] == true,
+      trips: rawTrips
+          .whereType<Map<String, dynamic>>()
+          .map(PbmTripEntity.fromJson)
+          .toList(),
+    );
+  }
+
+  @override
+  Future<PbmTripEntity> createPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    String? clientEventId,
+    String? notes,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/pbm-trips',
+      data: {
+        if (clientEventId != null) 'client_event_id': clientEventId,
+        if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      },
+    );
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal membuat perjalanan PBM.',
+      );
+    }
+    return PbmTripEntity.fromJson(res.data!);
+  }
+
+  @override
+  Future<PbmTripEntity> recordPbmMilestone({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String milestone,
+    required double latitude,
+    required double longitude,
+    DateTime? eventAt,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/pbm-trips/$tripId/milestone',
+      data: {
+        'milestone': milestone,
+        'latitude': latitude,
+        'longitude': longitude,
+        if (eventAt != null) 'event_at': eventAt.toUtc().toIso8601String(),
+      },
+    );
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal mencatat milestone PBM.',
+      );
+    }
+    return PbmTripEntity.fromJson(res.data!);
+  }
+
+  @override
+  Future<PbmTripEntity> voidPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String reason,
+  }) async {
+    final res = await _apiClient.post<Map<String, dynamic>>(
+      '/sessions/$sessionId/checkpoints/$checkpointId/pbm-trips/$tripId/void',
+      data: {'reason': reason},
+    );
+    if (!res.success || res.data == null) {
+      throw ApiException(
+        message: res.message.isNotEmpty
+            ? res.message
+            : 'Gagal membatalkan perjalanan PBM.',
+      );
+    }
+    return PbmTripEntity.fromJson(res.data!);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../domain/entities/template_snapshot.dart';
 
 /// Presentation-only mock model representing a granular report task/action
@@ -12,7 +13,8 @@ class MockReportTask {
   final String code;
   final String title;
   final String description;
-  final String status; // 'not_started', 'draft', 'pending_sync', 'completed', 'needs_revision'
+  final String
+  status; // 'not_started', 'draft', 'pending_sync', 'completed', 'needs_revision'
   final bool mandatory;
   final bool multiplePhotos;
   final String? assignedPic;
@@ -23,6 +25,9 @@ class MockReportTask {
   final List<String> photos;
   final Map<String, dynamic> formValues;
   final String scope; // 'CHECKPOINT' or 'MOVEMENT'
+  final String? gateRule;
+  final String? mode;
+  final int sessionCount;
 
   const MockReportTask({
     required this.code,
@@ -39,6 +44,9 @@ class MockReportTask {
     this.photos = const [],
     this.formValues = const {},
     this.scope = 'MOVEMENT',
+    this.gateRule,
+    this.mode,
+    this.sessionCount = 0,
   });
 
   MockReportTask copyWith({
@@ -56,6 +64,9 @@ class MockReportTask {
     List<String>? photos,
     Map<String, dynamic>? formValues,
     String? scope,
+    String? gateRule,
+    String? mode,
+    int? sessionCount,
   }) {
     return MockReportTask(
       code: code ?? this.code,
@@ -72,6 +83,9 @@ class MockReportTask {
       photos: photos ?? this.photos,
       formValues: formValues ?? this.formValues,
       scope: scope ?? this.scope,
+      gateRule: gateRule ?? this.gateRule,
+      mode: mode ?? this.mode,
+      sessionCount: sessionCount ?? this.sessionCount,
     );
   }
 
@@ -83,8 +97,9 @@ class MockReportTask {
     if (actions.isEmpty) return [];
 
     return actions.map((act) {
-      final hasMultiPhotos =
-          act.photoSlots.any((p) => p.allowMultiple || p.maxPhotos > 1);
+      final hasMultiPhotos = act.photoSlots.any(
+        (p) => p.allowMultiple || p.maxPhotos > 1,
+      );
       final picMatch = pics?.firstWhere(
         (p) =>
             p.role.toLowerCase().contains(act.key.toLowerCase()) ||
@@ -102,9 +117,11 @@ class MockReportTask {
       return MockReportTask(
         code: act.key,
         title: act.title,
-        description: 'Pemeriksaan dan pelaporan bagian ${act.title}',
+        description: act.mode == 'discharge_sessions'
+            ? '0 sesi · Belum mulai'
+            : 'Pemeriksaan dan pelaporan bagian ${act.title}',
         status: 'not_started',
-        mandatory: act.required,
+        mandatory: act.mode == 'discharge_sessions' ? true : act.required,
         multiplePhotos: hasMultiPhotos,
         assignedPic: picMatch?.name,
         picRole: picMatch?.role,
@@ -112,12 +129,28 @@ class MockReportTask {
         responsibilityScope: picMatch?.responsibilityScope,
         formValues: {for (final f in act.fields) f.fieldKey: ''},
         scope: act.scope,
+        gateRule: act.gateRule ??
+            ((act.fields.any((f) => f.gateRule == 'ciqp_cleared') ||
+                    act.photoSlots.any((p) => p.gateRule == 'ciqp_cleared'))
+                ? 'ciqp_cleared'
+                : null),
+        mode: act.mode,
       );
     }).toList();
   }
 
   /// Status badge display label
   String get statusLabel {
+    if (mode == 'discharge_sessions') {
+      switch (status) {
+        case 'completed':
+          return 'Selesai';
+        case 'draft':
+          return 'Berlangsung';
+        default:
+          return 'Belum mulai';
+      }
+    }
     switch (status) {
       case 'draft':
         return 'Draft lokal';
@@ -185,28 +218,46 @@ class MockReportTask {
   /// Category icon for task identification
   IconData get icon {
     switch (code) {
+      case 'persiapan_kapal':
+      case 'persiapan_port':
       case 'preparation':
-        return Icons.build_circle_outlined;
+        return AppIcons.build;
       case 'ciqp':
-        return Icons.verified_user_outlined;
+        return AppIcons.verifiedUser;
       case 'pbm_movement':
-        return Icons.directions_boat_outlined;
+      case 'perjalanan_pbm':
+        return AppIcons.ship;
+      case 'sandar_longside':
       case 'berthing':
-        return Icons.anchor_outlined;
+      case 'jadwal_sandar':
+        return AppIcons.barge;
+      case 'bongkar_mv':
+      case 'discharge_port':
       case 'discharge':
-        return Icons.unarchive_outlined;
-      case 'lashing':
-        return Icons.link_rounded;
-      case 'cast_off':
-        return Icons.sailing_outlined;
+        return AppIcons.unarchive;
+      case 'storage':
+        return AppIcons.warehouse;
+      case 'detail_kendaraan':
+        return AppIcons.truck;
+      case 'muat_barang':
       case 'quantity':
-        return Icons.scale_outlined;
+        return AppIcons.cargo;
+      case 'lashing':
+        return AppIcons.link;
+      case 'cast_off':
+        return AppIcons.sailing;
+      case 'truk_berangkat':
+        return AppIcons.departureBoard;
+      case 'surat_jalan':
+      case 'dokumen':
+        return AppIcons.tasks;
+      case 'penerimaan_site':
+        return AppIcons.packingList;
       case 'dokumentasi':
       case 'photo':
-        return Icons.camera_alt_outlined;
-      case 'dokumen':
+        return AppIcons.camera;
       default:
-        return Icons.description_outlined;
+        return AppIcons.report;
     }
   }
 
@@ -216,15 +267,39 @@ class MockReportTask {
     required int sequence,
     String? movementName,
   }) {
-    final isTongkang = movementType.toUpperCase() == 'TONGKANG';
-
-    // Tongkang (Ship to Ship Step 1 & Step 2) - Full 15 operational fields
-    if (isTongkang) {
+    if (sequence == 1) {
+      // STEP 1: KAPAL (Ship to Ship)
       return [
         const MockReportTask(
+          code: 'persiapan_kapal',
+          title: 'Kesiapan Unit & Equipment STS',
+          description:
+              'Pemeriksaan kesiapan unit (LCT/STS, PBM, MV, Tongkang) & foto equipment LCT',
+          status: 'not_started',
+          mandatory: true,
+          multiplePhotos: true,
+          assignedPic: 'Andi Pratama',
+          picRole: 'Operasional',
+          scope: 'CHECKPOINT',
+          formValues: {
+            'kesiapan_unit': [
+              'Equipment (LCT/STS)',
+              'PBM (angkut pekerja)',
+              'Mother Vessel',
+              'Tongkang',
+            ],
+            'equipment_sts': [
+              'Forklift',
+              'Sling (tali baja)',
+              'Hook',
+              'Fender',
+            ],
+          },
+        ),
+        const MockReportTask(
           code: 'ciqp',
-          title: 'CIQP',
-          description: 'Pemeriksaan kepabeanan, imigrasi, karantina, & port clearance',
+          title: 'Status CIQP & Port Clearance',
+          description: 'Pemeriksaan status CIQP & foto dokumen approval CIQP',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
@@ -232,76 +307,93 @@ class MockReportTask {
           picRole: 'Dokumentasi',
           scope: 'CHECKPOINT',
           formValues: {
-            'nomor_ciqp': 'CIQP-JKT-8821',
             'status_ciqp': 'CLEARED',
-            'tanggal_berlaku': '12 Sep 2026',
+            'instansi_ciqp': [
+              'Bea Cukai',
+              'Imigrasi',
+              'Karantina',
+              'Syahbandar',
+            ],
+          },
+        ),
+        MockReportTask(
+          code: 'sandar_longside',
+          title: 'Sandar Longside Tongkang ke MV',
+          description:
+              'Nama tongkang, kapasitas (Ton), waktu sandar, dan foto sandar longside',
+          status: 'draft',
+          mandatory: true,
+          multiplePhotos: true,
+          assignedPic: 'Rudi Wijaya',
+          picRole: 'Operasional',
+          scope: 'MOVEMENT',
+          formValues: {
+            'nama_tongkang': movementName ?? 'TB. Nusantara 01',
+            'kapasitas_tongkang': '5000',
+            'sandar_longside': '2026-10-26 08:00:00',
+          },
+        ),
+        const MockReportTask(
+          code: 'bongkar_mv',
+          title: 'Bongkar Kargo MV ke Tongkang',
+          description:
+              'Catatan jumlah muatan dipindah (Ton), status proses bongkar, dan log progres',
+          status: 'draft',
+          mandatory: true,
+          multiplePhotos: false,
+          assignedPic: 'Andi Pratama',
+          picRole: 'Operasional',
+          scope: 'MOVEMENT',
+          formValues: {
+            'jumlah_dipindah_sesi': '1,250.00',
+            'satuan': 'TON',
+            'status_bongkar': 'IN_PROGRESS',
           },
         ),
         const MockReportTask(
           code: 'lashing',
           title: 'Lashing',
-          description: 'Dokumentasi pengamanan muatan & pengunci kargo di atas tongkang',
+          description: 'Dokumentasi foto pengamanan kargo di atas tongkang',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
           assignedPic: 'Rudi Wijaya',
           picRole: 'Lashing',
           scope: 'MOVEMENT',
-          formValues: {
-            'status_lashing': 'Sudah dilakukan & aman',
-            'jenis_pengaman': 'Wire rope 24mm & turnbuckle M32',
-          },
-          photos: [
-            'assets/mock/lashing_left.jpg',
-            'assets/mock/lashing_right.jpg',
-          ],
         ),
         const MockReportTask(
-          code: 'quantity',
-          title: 'Quantity',
-          description: 'Input kuantitas muatan aktual yang dibongkar ke tongkang',
-          status: 'draft',
+          code: 'cast_off',
+          title: 'Barge Cast Off (Lepas Sandar)',
+          description:
+              'Konfirmasi dan foto tongkang lepas sandar dari Mother Vessel',
+          status: 'not_started',
           mandatory: true,
-          multiplePhotos: false,
-          assignedPic: 'Andi Pratama',
-          picRole: 'Operasional',
-          scope: 'MOVEMENT',
-          notes: 'Draf penghitungan draft survey awal 1,250 Ton',
-          formValues: {
-            'quantity': '1,250.00',
-            'unit': 'Ton',
-            'waktu_ukur': '12 Sep 2026 14:30 WIB',
-          },
-        ),
-        const MockReportTask(
-          code: 'dokumentasi',
-          title: 'Dokumentasi Tongkang',
-          description: 'Foto visual kondisi fisik tongkang, mooring, dan posisi lambung',
-          status: 'completed',
-          mandatory: false,
           multiplePhotos: true,
           assignedPic: 'Budi Santoso',
           picRole: 'Dokumentasi',
           scope: 'MOVEMENT',
-          photos: [
-            'assets/mock/tongkang_dock.jpg',
-          ],
         ),
         const MockReportTask(
           code: 'dokumen',
           title: 'Dokumen Manifest & BA',
-          description: 'Berita acara serah terima muatan & manifest pelayaran',
-          status: 'not_started',
+          description:
+              'Pemeriksaan dokumen manifest & berita acara muatan tongkang',
+          status: 'completed',
           mandatory: true,
           multiplePhotos: false,
           assignedPic: 'Budi Santoso',
           picRole: 'Dokumentasi',
           scope: 'MOVEMENT',
         ),
+      ];
+    } else if (sequence == 2) {
+      // STEP 2: TONGKANG (Pelayaran ke Pelabuhan)
+      return [
         const MockReportTask(
-          code: 'preparation',
-          title: 'Equipment & Persiapan',
-          description: 'Pemeriksaan equipment (Forklift, Sling, Hook, Fender) & foto setiap alat',
+          code: 'persiapan_port',
+          title: 'Persiapan Crane & Sling Pelabuhan',
+          description:
+              'Pemeriksaan crane, sling, hook di pelabuhan & foto persiapan',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
@@ -309,132 +401,157 @@ class MockReportTask {
           picRole: 'Operasional',
           scope: 'CHECKPOINT',
           formValues: {
-            'jenis_equipment': ['Forklift', 'Sling', 'Hook', 'Fender'],
+            'equipment_port': ['Crane', 'Sling', 'Hook'],
           },
         ),
-        const MockReportTask(
-          code: 'pbm_movement',
-          title: 'Pergerakan PBM ke Kapal',
-          description: 'Konfirmasi PBM tiba di Anchorage, tiba di MV, onboard MV, & foto discharge equipment',
-          status: 'not_started',
+        MockReportTask(
+          code: 'jadwal_sandar',
+          title: 'Dermaga & Jadwal Sandar Pelindo',
+          description: 'Pilihan dermaga Pelindo dan jadwal rencana sandar',
+          status: 'draft',
           mandatory: true,
-          multiplePhotos: true,
-          assignedPic: 'Andi Pratama',
+          multiplePhotos: false,
+          assignedPic: 'Rudi Wijaya',
           picRole: 'Operasional',
-          scope: 'CHECKPOINT',
+          scope: 'MOVEMENT',
           formValues: {
-            'anchorage_arrival': {
-              'checked': true,
-              'timestamp': '2026-09-12 08:30:00',
-              'latitude': -3.1234,
-              'longitude': 114.5678,
-            },
-            'pbm_arrival_mv': {
-              'checked': true,
-              'timestamp': '2026-09-12 09:15:00',
-              'latitude': -3.1239,
-              'longitude': 114.5682,
-            },
-            'pbm_onboard_mv': {
-              'checked': true,
-              'timestamp': '2026-09-12 09:30:00',
-            },
+            'dermaga_pelindo': 'Dermaga 01 Semayang',
+            'jadwal_sandar_pelindo': '2026-10-26 14:00:00',
           },
         ),
         const MockReportTask(
           code: 'berthing',
-          title: 'Proses Sandar Tongkang',
-          description: 'Konfirmasi proses sandar tongkang ke MV & dokumentasi foto proses sandar',
+          title: 'Waktu Sandar & Foto Berthing Pelindo',
+          description:
+              'Konfirmasi waktu aktual sandar tongkang di dermaga Pelindo & foto berthing',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
           assignedPic: 'Rudi Wijaya',
           picRole: 'Operasional',
-          formValues: {
-            'barge_berthing_mv': {
-              'checked': true,
-              'timestamp': '2026-09-12 10:00:00',
-              'latitude': -3.1245,
-              'longitude': 114.5690,
-            },
-          },
+          scope: 'MOVEMENT',
+          formValues: {'waktu_sandar': '2026-10-26 14:30:00'},
         ),
         const MockReportTask(
-          code: 'discharge',
-          title: 'Bongkar Kargo ke Mother Vessel',
-          description: 'Target kargo naik MV, status proses bongkar, & log progres bongkar berkala',
+          code: 'discharge_port',
+          title: 'Bongkar Pelabuhan (Discharge Port)',
+          description:
+              'Pencatatan jumlah muatan dibongkar di pelabuhan & foto proses bongkar',
           status: 'draft',
           mandatory: true,
-          multiplePhotos: false,
+          multiplePhotos: true,
           assignedPic: 'Andi Pratama',
           picRole: 'Operasional',
-          notes: 'Target alokasi kargo 1,250 Ton',
+          scope: 'MOVEMENT',
           formValues: {
-            'jumlah_kargo_naik_mv': '1,250.00',
-            'status_proses_bongkar': 'In Progress',
+            'jumlah_didischarge_sesi': '1,250.00',
+            'status_discharge': 'IN_PROGRESS',
           },
         ),
         const MockReportTask(
-          code: 'cast_off',
-          title: 'Barge Cast Off & Selesai',
-          description: 'Dokumentasi foto tongkang lepas sandar (cast off) & catatan operasional',
+          code: 'storage',
+          title: 'Lokasi Storage & Area Penumpukan',
+          description:
+              'Pilihan lokasi storage penumpukan kargo & foto kargo di area penumpukan',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
           assignedPic: 'Budi Santoso',
           picRole: 'Dokumentasi',
-          formValues: {
-            'catatan_tambahan': 'Kondisi cuaca cerah, ombak tenang 0.5m',
-          },
+          scope: 'MOVEMENT',
+          formValues: {'lokasi_storage': 'Lapangan Penumpukan A1'},
         ),
       ];
-    } else {
-      // Truk Darat (Step 3 / Step 4)
+    } else if (sequence == 3) {
+      // STEP 3: PELABUHAN (Bongkar ke Truk / Trucking)
       return [
+        MockReportTask(
+          code: 'detail_kendaraan',
+          title: 'Detail Truk & Supir (Armada Darat)',
+          description:
+              'Plat nomor truk, nama supir, foto tampak depan (plat), samping, SIM, dan STNK',
+          status: 'draft',
+          mandatory: true,
+          multiplePhotos: true,
+          assignedPic: 'Andi Pratama',
+          picRole: 'Operasional',
+          scope: 'MOVEMENT',
+          formValues: {
+            'license_plate': movementName ?? 'B 9123 UXT',
+            'driver_name': 'Pak Ahmad',
+          },
+        ),
         const MockReportTask(
-          code: 'quantity',
-          title: 'Tonnage / Quantity Truk',
-          description: 'Catatan timbangan muatan kargo di jembatan timbang',
+          code: 'muat_barang',
+          title: 'Pemuatan Kargo & Quantity Moved',
+          description:
+              'Pilihan item packing list, jumlah muatan yang dimuat ke truk (Ton), dan satuan',
           status: 'draft',
           mandatory: true,
           multiplePhotos: false,
           assignedPic: 'Andi Pratama',
           picRole: 'Operasional',
+          scope: 'MOVEMENT',
           formValues: {
-            'quantity': '25.00',
-            'unit': 'Ton',
-            'waktu_timbang': '12 Sep 2026 15:10 WIB',
+            'packing_list_item': 'Pipa Baja Seamless 12 Inch',
+            'quantity_moved': '25.00',
+            'satuan': 'TON',
           },
         ),
         const MockReportTask(
           code: 'lashing',
-          title: 'Lashing & Pengikatan Truk',
-          description: 'Dokumentasi rantai, belt sling, dan stopper roda kargo',
+          title: 'Lashing Truk (Pengikatan Kargo)',
+          description:
+              'Dokumentasi foto pengamanan kargo di atas bak truk (rantai/belt sling)',
           status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
           assignedPic: 'Rudi Wijaya',
           picRole: 'Lashing',
+          scope: 'MOVEMENT',
         ),
         const MockReportTask(
-          code: 'dokumentasi',
-          title: 'Foto Plat & Fisik Armada',
-          description: 'Foto nomor polisi truk, supir, dan tampak samping muatan',
-          status: 'completed',
+          code: 'truk_berangkat',
+          title: 'Truk Berangkat (Keberangkatan)',
+          description:
+              'Waktu keberangkatan truk menuju site & foto armada berangkat',
+          status: 'not_started',
+          mandatory: true,
+          multiplePhotos: true,
+          assignedPic: 'Andi Pratama',
+          picRole: 'Operasional',
+          scope: 'MOVEMENT',
+        ),
+        const MockReportTask(
+          code: 'surat_jalan',
+          title: 'Surat Jalan (Delivery Order)',
+          description: 'Dokumentasi foto surat jalan resmi keberangkatan truk',
+          status: 'not_started',
           mandatory: true,
           multiplePhotos: true,
           assignedPic: 'Budi Santoso',
           picRole: 'Dokumentasi',
+          scope: 'MOVEMENT',
         ),
+      ];
+    } else {
+      // STEP 4: SITE (Penerimaan & POD)
+      return [
         const MockReportTask(
-          code: 'dokumen',
-          title: 'Surat Jalan (Delivery Order)',
-          description: 'Dokumen surat jalan resmi pelabuhan ke site tujuan',
+          code: 'penerimaan_site',
+          title: 'Penerimaan Kargo di Site & POD',
+          description:
+              'Nama penerima site, kondisi barang saat tiba, dan foto surat jalan bertanda tangan & cap basah',
           status: 'not_started',
           mandatory: true,
-          multiplePhotos: false,
+          multiplePhotos: true,
           assignedPic: 'Budi Santoso',
           picRole: 'Dokumentasi',
+          scope: 'MOVEMENT',
+          formValues: {
+            'nama_penerima_site': '',
+            'kondisi_barang': 'LENGKAP_DAN_BAIK',
+          },
         ),
       ];
     }

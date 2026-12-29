@@ -7,6 +7,8 @@ import '../../../../core/network/api_response.dart';
 import '../../../../core/utils/id_generator.dart';
 import '../../domain/entities/activity_report.dart';
 import '../../domain/entities/discharge_progress_log_entity.dart';
+import '../../domain/entities/discharge_session_entity.dart';
+import '../../domain/entities/pbm_trip_entity.dart';
 import '../../domain/entities/packing_list_item.dart';
 import '../../domain/entities/template_snapshot.dart';
 import '../../domain/repositories/report_repository.dart';
@@ -242,6 +244,7 @@ class OfflineReportRepository implements ReportRepository {
     double? latitude,
     double? longitude,
     String? actionKey,
+    bool isDraft = false,
   }) async {
     await _db.transaction(() async {
       await _saveDraftInternal(
@@ -441,6 +444,7 @@ class OfflineReportRepository implements ReportRepository {
     double? latitude,
     double? longitude,
     String? actionKey,
+    bool isDraft = false,
   }) async {
     final now = DateTime.now().toUtc().toIso8601String();
 
@@ -1273,6 +1277,11 @@ class OfflineReportRepository implements ReportRepository {
               required: true,
             ),
             PhotoSlotSnapshot(
+              fieldKey: 'tire_photos',
+              label: 'Foto Ban',
+              required: false,
+            ),
+            PhotoSlotSnapshot(
               fieldKey: 'foto_lashing_truk',
               label: 'Foto Lashing Cargo di Truk',
               required: true,
@@ -1355,6 +1364,8 @@ class OfflineReportRepository implements ReportRepository {
     DateTime? eventAt,
     String? notes,
     String? clientEventId,
+    String? packingListItemId,
+    String? unit,
   }) async {
     final now = DateTime.now().toUtc().toIso8601String();
     final eventAtIso = (eventAt?.toUtc() ?? DateTime.now().toUtc()).toIso8601String();
@@ -1472,4 +1483,139 @@ class OfflineReportRepository implements ReportRepository {
     // No synthetic packing list fallback: return [] when no real packing list exists
     return const [];
   }
+
+  // ── Per-Session Discharge Reports (Offline Drift/Outbox NOT implemented per Requirement H) ──
+  // Risks if used offline without Drift/Outbox:
+  // 1. Local session numbering (session_number) could collide across devices without server lock.
+  // 2. Per-session OCC base_version & late photo upload require server state sync.
+  // 3. Multi-item void/replace (replaced_by_log_id) requires Outbox dependency ordering.
+
+  @override
+  bool get supportsDischargeSessions => false;
+
+  Never _unsupportedOfflineDischargeSessions() {
+    throw UnsupportedError(
+      'Laporan bongkar per sesi belum didukung di mode Offline (Drift/Outbox). Gunakan mode Online.',
+    );
+  }
+
+  @override
+  Future<DischargeSessionsOverviewEntity> getDischargeSessions({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<DischargeSessionActionResult> createDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    List<Map<String, dynamic>> items = const [],
+    String? notes,
+    String? clientEventId,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<DischargeSessionActionResult> updateDischargeSessionItems({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    List<Map<String, dynamic>> addItems = const [],
+    List<Map<String, dynamic>> replaceItems = const [],
+    List<String> removeLogIds = const [],
+    String? notes,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<DischargeSessionActionResult> closeDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<DischargeSessionActionResult> voidDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    required String voidReason,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<String> finishBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<String> reopenBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String reopenReason,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<DischargeSessionPhotoEntity> uploadDischargeSessionPhoto({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required String fieldKey,
+    required String filePath,
+    String? caption,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<PbmTripsOverviewEntity> getPbmTrips({
+    required String sessionId,
+    required String checkpointId,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<PbmTripEntity> createPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    String? clientEventId,
+    String? notes,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<PbmTripEntity> recordPbmMilestone({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String milestone,
+    required double latitude,
+    required double longitude,
+    DateTime? eventAt,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
+
+  @override
+  Future<PbmTripEntity> voidPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String reason,
+  }) async =>
+      _unsupportedOfflineDischargeSessions();
 }

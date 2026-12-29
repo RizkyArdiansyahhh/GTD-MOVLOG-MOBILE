@@ -1,19 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/sync/sync_providers.dart';
-import '../../data/repositories/offline_movement_repository.dart';
+import '../../data/repositories/online_movement_repository.dart';
 import '../../domain/entities/movement.dart';
 import '../../domain/repositories/movement_repository.dart';
 
-/// Provider for [MovementRepository] interface, defaulting to [OfflineMovementRepository].
+/// Provider for [MovementRepository] interface using Online-Only API repository.
 final movementRepositoryProvider = Provider<MovementRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
   final apiClient = ref.watch(apiClientProvider);
-  return OfflineMovementRepository(db, apiClient: apiClient);
+  return OnlineMovementRepository(apiClient);
 });
 
-/// FutureProvider for fetching movements for a specific checkpoint.
+/// FutureProvider for fetching movements for a specific checkpoint directly from Laravel API.
 final checkpointMovementsProvider =
     FutureProvider.family<
       List<Movement>,
@@ -27,16 +25,11 @@ final checkpointMovementsProvider =
       );
     });
 
-/// StreamProvider for watching movements for a specific checkpoint in real time.
+/// StreamProvider bridging [checkpointMovementsProvider] for UI consumers.
 final watchCheckpointMovementsProvider =
     StreamProvider.family<
       List<Movement>,
       ({String sessionId, int sequence, String checkpointId})
-    >((ref, arg) {
-      final repository = ref.watch(movementRepositoryProvider);
-      return repository.watchMovementsForCheckpoint(
-        sessionId: arg.sessionId,
-        sequence: arg.sequence,
-        checkpointId: arg.checkpointId,
-      );
+    >((ref, arg) async* {
+      yield await ref.watch(checkpointMovementsProvider(arg).future);
     });

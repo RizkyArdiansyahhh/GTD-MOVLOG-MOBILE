@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_text_field.dart';
 
-/// Presentation section widget rendering report date/time read-only field and notes input matching prototype.
+/// Presentation section widget rendering report date/time read-only field and notes input.
 class ReportFormSection extends StatelessWidget {
   const ReportFormSection({
     super.key,
@@ -25,14 +26,7 @@ class ReportFormSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // WAKTU LAPORAN Field
-        Text(
-          'WAKTU LAPORAN',
-          style: AppTypography.labelSmall.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-          ),
-        ),
+        Text('WAKTU LAPORAN', style: AppTypography.overline),
         const SizedBox(height: AppSpacing.sm),
         Container(
           width: double.infinity,
@@ -41,14 +35,14 @@ class ReportFormSection extends StatelessWidget {
             vertical: AppSpacing.md - 2,
           ),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: AppRadius.borderMd,
+            color: AppColors.surface,
+            borderRadius: AppRadius.borderXs,
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
             children: [
               const Icon(
-                Icons.calendar_today_outlined,
+                AppIcons.calendar,
                 size: 18,
                 color: AppColors.textSecondary,
               ),
@@ -67,14 +61,7 @@ class ReportFormSection extends StatelessWidget {
         const SizedBox(height: AppSpacing.lg),
 
         // CATATAN Field
-        Text(
-          'CATATAN',
-          style: AppTypography.labelSmall.copyWith(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-          ),
-        ),
+        Text('CATATAN', style: AppTypography.overline),
         const SizedBox(height: AppSpacing.sm),
         GtdTextField(
           hint: 'Masukkan catatan tambahan...',

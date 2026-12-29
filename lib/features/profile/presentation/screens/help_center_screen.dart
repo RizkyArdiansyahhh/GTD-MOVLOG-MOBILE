@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -18,7 +19,7 @@ class HelpCenterScreen extends StatelessWidget {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(AppIcons.arrowBack, size: AppIconSize.action),
           color: AppColors.textPrimary,
           onPressed: () => context.pop(),
         ),
@@ -71,9 +72,9 @@ class HelpCenterScreen extends StatelessWidget {
                         borderRadius: AppRadius.borderSm,
                       ),
                       child: const Icon(
-                        Icons.chat_bubble_outline_rounded,
+                        AppIcons.chatBubble,
                         color: AppColors.statusSuccess,
-                        size: 20,
+                        size: AppIconSize.card,
                       ),
                     ),
                     title: Text(
@@ -89,8 +90,8 @@ class HelpCenterScreen extends StatelessWidget {
                       ),
                     ),
                     trailing: const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
+                      AppIcons.arrowForward,
+                      size: AppIconSize.status,
                       color: AppColors.textSecondary,
                     ),
                     onTap: () {
@@ -112,9 +113,9 @@ class HelpCenterScreen extends StatelessWidget {
                         borderRadius: AppRadius.borderSm,
                       ),
                       child: const Icon(
-                        Icons.phone_in_talk_outlined,
+                        AppIcons.phoneInTalk,
                         color: AppColors.statusInTransit,
-                        size: 20,
+                        size: AppIconSize.card,
                       ),
                     ),
                     title: Text(
@@ -130,8 +131,8 @@ class HelpCenterScreen extends StatelessWidget {
                       ),
                     ),
                     trailing: const Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 16,
+                      AppIcons.arrowForward,
+                      size: AppIconSize.status,
                       color: AppColors.textSecondary,
                     ),
                     onTap: () {

@@ -1,5 +1,7 @@
 import '../../domain/entities/activity_report.dart';
 import '../../domain/entities/discharge_progress_log_entity.dart';
+import '../../domain/entities/discharge_session_entity.dart';
+import '../../domain/entities/pbm_trip_entity.dart';
 import '../../domain/entities/packing_list_item.dart';
 import '../../domain/repositories/report_repository.dart';
 import '../datasources/mock/mock_report_data.dart';
@@ -67,6 +69,7 @@ class MockReportRepository implements ReportRepository {
     double? latitude,
     double? longitude,
     String? actionKey,
+    bool isDraft = false,
   }) async {}
 
   @override
@@ -116,6 +119,8 @@ class MockReportRepository implements ReportRepository {
     DateTime? eventAt,
     String? notes,
     String? clientEventId,
+    String? packingListItemId,
+    String? unit,
   }) async {}
 
   @override
@@ -153,5 +158,238 @@ class MockReportRepository implements ReportRepository {
       ),
     ];
   }
+
+  @override
+  bool get supportsDischargeSessions => true;
+
+  @override
+  Future<DischargeSessionsOverviewEntity> getDischargeSessions({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async {
+    return const DischargeSessionsOverviewEntity(
+      bongkarStatus: 'NOT_STARTED',
+      canFinishBongkar: false,
+      canReopenBongkar: false,
+      totalQuantity: 0.0,
+      sessions: [],
+    );
+  }
+
+  @override
+  Future<DischargeSessionActionResult> createDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    List<Map<String, dynamic>> items = const [],
+    String? notes,
+    String? clientEventId,
+  }) async {
+    return DischargeSessionActionResult(
+      session: DischargeSessionEntity(
+        id: 'mock-ds-1',
+        sessionNumber: 1,
+        status: 'OPEN',
+        isVoided: false,
+        source: 'session_api',
+        version: 1,
+        startedAt: DateTime.now(),
+        endedAt: null,
+        notes: notes,
+        totalQuantity: 0.0,
+        openedByName: 'Mock PIC',
+        closedByName: null,
+        voidedByName: null,
+        voidReason: null,
+        reopenedByName: null,
+        reopenReason: null,
+        summary: const [],
+        items: const [],
+        photos: const [],
+      ),
+      bongkarStatus: 'IN_PROGRESS',
+    );
+  }
+
+  @override
+  Future<DischargeSessionActionResult> updateDischargeSessionItems({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    List<Map<String, dynamic>> addItems = const [],
+    List<Map<String, dynamic>> replaceItems = const [],
+    List<String> removeLogIds = const [],
+    String? notes,
+  }) async {
+    return createDischargeSession(
+      sessionId: sessionId,
+      checkpointId: checkpointId,
+      movementId: movementId,
+      notes: notes,
+    );
+  }
+
+  @override
+  Future<DischargeSessionActionResult> closeDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+  }) async {
+    return DischargeSessionActionResult(
+      session: DischargeSessionEntity(
+        id: dischargeSessionId,
+        sessionNumber: 1,
+        status: 'CLOSED',
+        isVoided: false,
+        source: 'session_api',
+        version: baseVersion + 1,
+        startedAt: DateTime.now(),
+        endedAt: DateTime.now(),
+        notes: null,
+        totalQuantity: 0.0,
+        openedByName: 'Mock PIC',
+        closedByName: 'Mock PIC',
+        voidedByName: null,
+        voidReason: null,
+        reopenedByName: null,
+        reopenReason: null,
+        summary: const [],
+        items: const [],
+        photos: const [],
+      ),
+      bongkarStatus: 'IN_PROGRESS',
+    );
+  }
+
+  @override
+  Future<DischargeSessionActionResult> voidDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    required String voidReason,
+  }) async {
+    return DischargeSessionActionResult(
+      session: DischargeSessionEntity(
+        id: dischargeSessionId,
+        sessionNumber: 1,
+        status: 'OPEN',
+        isVoided: true,
+        source: 'session_api',
+        version: baseVersion + 1,
+        startedAt: DateTime.now(),
+        endedAt: null,
+        notes: null,
+        totalQuantity: 0.0,
+        openedByName: 'Mock PIC',
+        closedByName: null,
+        voidedByName: 'Mock PIC',
+        voidReason: voidReason,
+        reopenedByName: null,
+        reopenReason: null,
+        summary: const [],
+        items: const [],
+        photos: const [],
+      ),
+      bongkarStatus: 'IN_PROGRESS',
+    );
+  }
+
+  @override
+  Future<String> finishBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  }) async =>
+      'FINISHED';
+
+  @override
+  Future<String> reopenBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String reopenReason,
+  }) async =>
+      'IN_PROGRESS';
+
+  @override
+  Future<DischargeSessionPhotoEntity> uploadDischargeSessionPhoto({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required String fieldKey,
+    required String filePath,
+    String? caption,
+  }) async {
+    return DischargeSessionPhotoEntity(
+      id: 'mock-photo-1',
+      fieldKey: fieldKey,
+      photoUrl: filePath,
+      caption: caption,
+      takenAt: DateTime.now(),
+      lateUpload: false,
+    );
+  }
+
+  @override
+  Future<PbmTripsOverviewEntity> getPbmTrips({
+    required String sessionId,
+    required String checkpointId,
+  }) async =>
+      const PbmTripsOverviewEntity(ciqpCleared: true, trips: []);
+
+  @override
+  Future<PbmTripEntity> createPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    String? clientEventId,
+    String? notes,
+  }) async =>
+      PbmTripEntity(
+        id: 'mock-pbm-1',
+        sessionCheckpointId: checkpointId,
+        tripNo: 1,
+        status: 'in_progress',
+        notes: notes,
+      );
+
+  @override
+  Future<PbmTripEntity> recordPbmMilestone({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String milestone,
+    required double latitude,
+    required double longitude,
+    DateTime? eventAt,
+  }) async =>
+      PbmTripEntity(
+        id: tripId,
+        sessionCheckpointId: checkpointId,
+        tripNo: 1,
+        status: milestone == 'onboard' ? 'completed' : 'in_progress',
+      );
+
+  @override
+  Future<PbmTripEntity> voidPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String reason,
+  }) async =>
+      PbmTripEntity(
+        id: tripId,
+        sessionCheckpointId: checkpointId,
+        tripNo: 1,
+        status: 'void',
+        voidReason: reason,
+      );
 }
 

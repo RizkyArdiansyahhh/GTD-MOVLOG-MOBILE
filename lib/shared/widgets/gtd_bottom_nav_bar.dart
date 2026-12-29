@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_typography.dart';
 
-/// Custom GTD Bottom Navigation Bar matching reference design aesthetics in Light Theme.
-/// Pure white surface, top rounded corners (24px), subtle border, active pill indicator,
-/// and smooth interactive feedback.
+/// Clean, minimalist 4-Tab Bottom Navigation Bar for GTD MOVLOG (Online-Only Mode).
+///
+/// Tabs:
+/// 0. Home
+/// 1. Tugas (Aktif)
+/// 2. Riwayat (Selesai)
+/// 3. Profil
 class GtdBottomNavBar extends StatelessWidget {
   const GtdBottomNavBar({
     super.key,
@@ -20,52 +26,60 @@ class GtdBottomNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(24),
-          topRight: Radius.circular(24),
-        ),
-        border: Border(
-          top: BorderSide(
-            color: AppColors.border.withValues(alpha: 0.8),
-            width: 1.2,
-          ),
+        color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: Color(0xFFF0F1F5), width: 1.0),
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, -5),
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
         ],
       ),
       child: SafeArea(
         top: false,
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildNavItem(
-                index: 0,
-                icon: Icons.home_rounded,
-                activeIcon: Icons.home_rounded,
-                label: 'Home',
-              ),
-              _buildNavItem(
-                index: 1,
-                icon: Icons.view_in_ar_outlined,
-                activeIcon: Icons.view_in_ar_rounded,
-                label: 'Shipments',
-              ),
-              _buildNavItem(
-                index: 2,
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: 'Profile',
-              ),
-            ],
+        child: SizedBox(
+          height: 62,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildNavItem(
+                    index: 0,
+                    icon: AppIcons.home,
+                    activeIcon: AppIcons.home,
+                    label: 'Home',
+                  ),
+                ),
+                Expanded(
+                  child: _buildNavItem(
+                    index: 1,
+                    icon: AppIcons.tasks,
+                    activeIcon: AppIcons.tasks,
+                    label: 'Tugas',
+                  ),
+                ),
+                Expanded(
+                  child: _buildNavItem(
+                    index: 2,
+                    icon: AppIcons.history,
+                    activeIcon: AppIcons.history,
+                    label: 'Riwayat',
+                  ),
+                ),
+                Expanded(
+                  child: _buildNavItem(
+                    index: 3,
+                    icon: AppIcons.profile,
+                    activeIcon: AppIcons.profile,
+                    label: 'Profil',
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -77,28 +91,88 @@ class GtdBottomNavBar extends StatelessWidget {
     required IconData icon,
     required IconData activeIcon,
     required String label,
+    int badgeCount = 0,
+    bool badgeIsError = false,
   }) {
     final isSelected = currentIndex == index;
+    const inactiveColor = Color(0xFF9CA3AF);
 
     return InkWell(
       onTap: () => onTap(index),
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeInOut,
-        padding: EdgeInsets.symmetric(
-          horizontal: isSelected ? 18 : 14,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryVariant : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Icon(
-          isSelected ? activeIcon : icon,
-          size: 24,
-          color: isSelected ? Colors.white : AppColors.textSecondary,
-        ),
+      borderRadius: BorderRadius.circular(12),
+      splashColor: AppColors.primary.withValues(alpha: 0.05),
+      highlightColor: Colors.transparent,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // Top subtle indicator line
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            width: isSelected ? 20 : 0,
+            height: 3,
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                isSelected ? activeIcon : icon,
+                size: AppIconSize.nav,
+                fill: isSelected ? 1.0 : 0.0,
+                weight: isSelected ? 600.0 : 400.0,
+                opticalSize: 24.0,
+                color: isSelected ? AppColors.primary : inactiveColor,
+              ),
+              if (badgeCount > 0)
+                Positioned(
+                  right: -8,
+                  top: -4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4.5,
+                      vertical: 1,
+                    ),
+                    constraints: const BoxConstraints(minWidth: 16),
+                    decoration: BoxDecoration(
+                      color: badgeIsError
+                          ? AppColors.statusError
+                          : AppColors.primary,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.white,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Text(
+                      badgeCount > 99 ? '99+' : '$badgeCount',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.labelSmall.copyWith(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.labelSmall.copyWith(
+              fontSize: 11,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? AppColors.primary : inactiveColor,
+            ),
+          ),
+        ],
       ),
     );
   }

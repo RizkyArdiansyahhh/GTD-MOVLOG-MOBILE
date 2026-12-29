@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 
 /// Minimal foundation placeholder screen to verify Theme, Router, and Riverpod setup.
 class FoundationPlaceholderScreen extends ConsumerWidget {
   const FoundationPlaceholderScreen({
     super.key,
     this.title = AppConstants.appName,
-    this.icon = Icons.local_shipping_rounded,
+    this.icon = AppIcons.shipment,
   });
 
   final String title;

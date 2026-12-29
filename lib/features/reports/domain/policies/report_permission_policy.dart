@@ -28,7 +28,18 @@ class ReportPermissionPolicy {
       return false;
     }
 
-    // 2. Evaluation against checkpoint PIC assignments (Field Worker PIC only)
+    // 2. Admin / Supervisor / Staff can edit non-completed reports
+    if (currentUser != null &&
+        currentUser.roles.any(
+          (r) =>
+              r.toLowerCase() == 'super-admin' ||
+              r.toLowerCase() == 'supervisor' ||
+              r.toLowerCase() == 'staff',
+        )) {
+      return true;
+    }
+
+    // 3. Evaluation against checkpoint PIC assignments (Field Worker PIC only)
     if (picAssignments != null && picAssignments.isNotEmpty && currentUser != null) {
       final isAssigned = picAssignments.any(
         (pic) =>

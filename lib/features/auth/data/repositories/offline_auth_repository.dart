@@ -11,6 +11,7 @@ class OfflineAuthRepository implements AuthRepository {
   OfflineAuthRepository({
     required ApiClient apiClient,
     required SecureTokenStorage storage,
+    this.resolvePushIdForLogout,
   }) : _apiClient = apiClient,
        _storage = storage;
 
@@ -18,6 +19,7 @@ class OfflineAuthRepository implements AuthRepository {
 
   final ApiClient _apiClient;
   final SecureTokenStorage _storage;
+  final String? Function()? resolvePushIdForLogout;
 
   @override
   Future<AuthSession> login(
@@ -89,11 +91,7 @@ class OfflineAuthRepository implements AuthRepository {
 
     final cachedUser = await _storage.readUser();
     if (cachedUser != null) {
-      return AuthSession(
-        token: token,
-        tokenType: 'Bearer',
-        user: cachedUser,
-      );
+      return AuthSession(token: token, tokenType: 'Bearer', user: cachedUser);
     }
 
     try {
@@ -153,9 +151,17 @@ class OfflineAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> logout() async {
+  Future<void> logout({String? pushId}) async {
+    final effectivePushId = (pushId != null && pushId.trim().isNotEmpty)
+        ? pushId.trim()
+        : resolvePushIdForLogout?.call()?.trim();
     try {
-      await _apiClient.post<dynamic>('/auth/logout');
+      await _apiClient.post<dynamic>(
+        '/auth/logout',
+        data: (effectivePushId != null && effectivePushId.isNotEmpty)
+            ? {'push_id': effectivePushId}
+            : null,
+      );
     } on ApiException {
       // Best effort: whether 401, 5xx, or network failure, proceed with local cleanup
     } catch (_) {

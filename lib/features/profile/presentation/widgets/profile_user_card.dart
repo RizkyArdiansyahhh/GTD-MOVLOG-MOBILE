@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
@@ -6,7 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/profile.dart';
 
-/// Clean horizontal user identity card with pure white surface on soft grey screen.
+/// Clean horizontal user identity card with 16px radius and HugeIcon avatar.
 class ProfileUserCard extends StatelessWidget {
   const ProfileUserCard({super.key, required this.profile});
 
@@ -17,29 +18,32 @@ class ProfileUserCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        // Pure white card fill with subtle ambient elevation
-        color: AppColors.surface,
-        borderRadius: AppRadius.borderMd,
+        color: Colors.white,
+        borderRadius: AppRadius.borderCard,
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
         boxShadow: [
           BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.04),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
             blurRadius: 10,
-            offset: const Offset(0, 2),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Row(
         children: [
-          // Circular Avatar
           Container(
             width: 56,
             height: 56,
-            decoration: const BoxDecoration(
-              color: AppColors.primaryVariant,
-              shape: BoxShape.circle,
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: const Center(
-              child: Icon(Icons.person, size: 32, color: AppColors.surface),
+            alignment: Alignment.center,
+            child: const HugeIcon(
+              icon: HugeIcons.strokeRoundedUser,
+              size: 26,
+              strokeWidth: 1.9,
+              color: Colors.white,
             ),
           ),
           const SizedBox(width: AppSpacing.md),
@@ -51,7 +55,7 @@ class ProfileUserCard extends StatelessWidget {
               children: [
                 Text(
                   profile.fullName,
-                  style: AppTypography.displayLarge.copyWith(
+                  style: AppTypography.headlineMedium.copyWith(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
@@ -62,7 +66,7 @@ class ProfileUserCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   profile.email,
-                  style: AppTypography.bodyMedium.copyWith(
+                  style: AppTypography.bodySmall.copyWith(
                     fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
@@ -73,19 +77,20 @@ class ProfileUserCard extends StatelessWidget {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
+                      horizontal: 9,
+                      vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.primaryVariant.withValues(alpha: 0.15),
+                      color: Colors.white,
                       borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
                     child: Text(
                       profile.role,
                       style: AppTypography.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                        color: AppColors.textPrimary,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/reports/presentation/screens/report_camera_screen.dart';
 
@@ -26,7 +27,7 @@ void main() {
 
         expect(find.text('Ambil Gambar'), findsOneWidget);
         expect(find.text('Arahkan ke Objek Bukti'), findsOneWidget);
-        expect(find.byIcon(Icons.camera_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.camera), findsOneWidget);
       },
     );
   });

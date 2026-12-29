@@ -8,6 +8,10 @@ import '../../features/auth/domain/entities/auth_state.dart';
 import '../../features/auth/presentation/providers/auth_providers.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/notifications/domain/entities/app_notification.dart';
+import '../../features/notifications/domain/notification_deep_link.dart';
+import '../../features/notifications/presentation/screens/notification_detail_screen.dart';
+import '../../features/notifications/presentation/screens/notification_inbox_screen.dart';
 import '../../features/profile/presentation/screens/about_us_screen.dart';
 import '../../features/profile/presentation/screens/help_center_screen.dart';
 import '../../features/profile/presentation/screens/language_selection_screen.dart';
@@ -40,6 +44,12 @@ String? appRouterRedirect(GlobalAuthState authState, GoRouterState state) {
           redirectTarget.isNotEmpty &&
           redirectTarget != '/' &&
           redirectTarget != '/login') {
+        final roles = authState.user?.roles ?? const <String>[];
+        if (redirectTarget.startsWith('/assignments/') &&
+            roles.isNotEmpty &&
+            !NotificationDeepLinkResolver.canOpenAssignmentDetail(roles)) {
+          return '/notifications';
+        }
         return redirectTarget;
       }
       return '/dashboard';
@@ -104,17 +114,53 @@ GoRouter createAppRouter({
         },
       ),
       GoRoute(
+        path: '/history',
+        builder: (BuildContext context, GoRouterState state) {
+          return const MainNavigationShell(initialIndex: 2);
+        },
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (BuildContext context, GoRouterState state) {
+          return const NotificationInboxScreen();
+        },
+        routes: [
+          GoRoute(
+            path: ':notificationId',
+            builder: (BuildContext context, GoRouterState state) {
+              final notificationId =
+                  state.pathParameters['notificationId'] ?? '';
+              final extra = state.extra;
+              return NotificationDetailScreen(
+                notificationId: notificationId,
+                initialNotification: extra is AppNotification ? extra : null,
+              );
+            },
+          ),
+        ],
+      ),
+      GoRoute(
         path: '/assignments/:assignmentId',
         builder: (BuildContext context, GoRouterState state) {
           final assignmentId =
               state.pathParameters['assignmentId'] ?? 'asg-001';
-          return AssignmentDetailScreen(assignmentId: assignmentId);
+          final stepParam = int.tryParse(
+            state.uri.queryParameters['step'] ?? '',
+          );
+          return AssignmentDetailScreen(
+            assignmentId: assignmentId,
+            initialSequence: stepParam,
+          );
         },
+      ),
+      GoRoute(
+        path: '/sync',
+        redirect: (BuildContext context, GoRouterState state) => '/dashboard',
       ),
       GoRoute(
         path: '/profile',
         builder: (BuildContext context, GoRouterState state) {
-          return const MainNavigationShell(initialIndex: 2);
+          return const MainNavigationShell(initialIndex: 3);
         },
       ),
       GoRoute(
@@ -202,15 +248,13 @@ GoRouter createAppRouter({
           final extra = state.extra as Map<String, dynamic>? ?? {};
           final movementName =
               extra['movementName'] as String? ?? 'Armada $movementId';
-          final movementType =
-              extra['movementType'] as String? ?? 'TONGKANG';
+          final movementType = extra['movementType'] as String? ?? 'TONGKANG';
           final sequence = extra['sequence'] as int? ?? 1;
           final parentMovementName = extra['parentMovementName'] as String?;
           final origin = extra['origin'] as String? ?? 'Mother Vessel A';
           final destination =
               extra['destination'] as String? ?? 'Pelabuhan Dumai';
-          final quantityText =
-              extra['quantityText'] as String? ?? '1,250 Ton';
+          final quantityText = extra['quantityText'] as String? ?? '1,250 Ton';
 
           return MovementDetailScreen(
             movementId: movementId,

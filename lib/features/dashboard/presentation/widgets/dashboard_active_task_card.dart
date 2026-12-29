@@ -1,345 +1,198 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../shared/widgets/gtd_status_badge.dart';
+import '../../../assignments/domain/entities/assignment.dart';
+import '../../../assignments/domain/entities/assignment_activity.dart';
 
-/// Custom painter rendering 3D isometric logistics cardboard packages
-/// with realistic lighting, top tape, and parcel shipping labels.
-class CargoBoxesPainter extends CustomPainter {
-  const CargoBoxesPainter();
+/// Pure crisp white Hero Card bridging the navy header fade into the white body,
+/// pairing clean typography with an inset `#F5F6F8` Shipment checkpoint stepper.
+class DashboardActiveTaskCard extends StatelessWidget {
+  const DashboardActiveTaskCard({super.key, required this.assignment});
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. Back/Larger Cargo Box
-    _drawIsometricBox(
-      canvas,
-      center: Offset(size.width * 0.42, size.height * 0.44),
-      width: 58,
-      height: 52,
-      topColor: AppColors.secondary,
-      leftColor: AppColors.secondaryVariant,
-      rightColor: AppColors.secondaryVariant.withValues(alpha: 0.85),
-      hasLabel: true,
-    );
+  final Assignment? assignment;
 
-    // 2. Front/Smaller Cargo Box
-    _drawIsometricBox(
-      canvas,
-      center: Offset(size.width * 0.78, size.height * 0.62),
-      width: 44,
-      height: 38,
-      topColor: AppColors.secondary,
-      leftColor: AppColors.secondaryVariant,
-      rightColor: AppColors.secondaryVariant.withValues(alpha: 0.85),
-      hasLabel: false,
-    );
+  String _resolveBadgeStatus(String status) {
+    final normalized = status.toLowerCase().replaceAll('-', '_');
+    if (normalized == 'completed' ||
+        normalized == 'delivered' ||
+        normalized == 'selesai') {
+      return 'delivered';
+    }
+    if (normalized == 'pending') {
+      return 'pending';
+    }
+    return 'in_transit';
   }
 
-  void _drawIsometricBox(
-    Canvas canvas, {
-    required Offset center,
-    required double width,
-    required double height,
-    required Color topColor,
-    required Color leftColor,
-    required Color rightColor,
-    required bool hasLabel,
-  }) {
-    final hw = width / 2;
-    final hh = height / 2;
-    final dy = hh * 0.46;
-    final boxH = hh * 0.90;
+  String _resolveStatusLabel(String status) {
+    final normalized = status.toLowerCase().replaceAll('-', '_');
+    if (normalized == 'completed' ||
+        normalized == 'delivered' ||
+        normalized == 'selesai') {
+      return 'Terkirim';
+    }
+    if (normalized == 'pending') {
+      return 'Tertunda';
+    }
+    if (normalized == 'active') {
+      return 'Aktif';
+    }
+    return 'Dalam perjalanan';
+  }
 
-    // Drop shadow under box
-    final shadowPath = Path()
-      ..moveTo(center.dx, center.dy + boxH + 6)
-      ..lineTo(center.dx + hw + 4, center.dy - dy + boxH + 6)
-      ..lineTo(center.dx, center.dy - dy * 2 + boxH + 12)
-      ..lineTo(center.dx - hw - 4, center.dy - dy + boxH + 6)
-      ..close();
-    canvas.drawPath(
-      shadowPath,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.16)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
+  String _buildCompactMeta(Assignment item) {
+    final cargo = item.cargoName?.trim();
+    final primaryText = (cargo != null && cargo.isNotEmpty)
+        ? cargo
+        : item.title.trim();
+    final location = item.location.trim();
+    final customer = item.customerName?.trim();
+    final place = (location.isNotEmpty)
+        ? location
+        : (customer != null && customer.isNotEmpty ? customer : '');
 
-    // Top face
-    final topPath = Path()
-      ..moveTo(center.dx, center.dy - dy * 2)
-      ..lineTo(center.dx + hw, center.dy - dy)
-      ..lineTo(center.dx, center.dy)
-      ..lineTo(center.dx - hw, center.dy - dy)
-      ..close();
-    canvas.drawPath(topPath, Paint()..color = topColor);
+    if (primaryText.isNotEmpty &&
+        place.isNotEmpty &&
+        primaryText.toLowerCase() != place.toLowerCase()) {
+      return '$primaryText • $place';
+    }
+    if (primaryText.isNotEmpty) return primaryText;
+    if (place.isNotEmpty) return place;
+    return 'Lokasi operasional';
+  }
 
-    // Top tape strip
-    final tapePath = Path()
-      ..moveTo(center.dx, center.dy - dy * 2)
-      ..lineTo(center.dx + hw * 0.22, center.dy - dy * 1.78)
-      ..lineTo(center.dx, center.dy - dy * 0.22)
-      ..lineTo(center.dx - hw * 0.22, center.dy - dy * 0.44)
-      ..close();
-    canvas.drawPath(
-      tapePath,
-      Paint()..color = AppColors.surface.withValues(alpha: 0.5),
-    );
+  _StageProgress? _resolveStageProgress(List<AssignmentActivity> activities) {
+    if (activities.isEmpty) return null;
 
-    // Left face
-    final leftPath = Path()
-      ..moveTo(center.dx - hw, center.dy - dy)
-      ..lineTo(center.dx, center.dy)
-      ..lineTo(center.dx, center.dy + boxH)
-      ..lineTo(center.dx - hw, center.dy - dy + boxH)
-      ..close();
-    canvas.drawPath(leftPath, Paint()..color = leftColor);
+    var completedCount = 0;
+    AssignmentActivity? currentActivity;
 
-    // Right face
-    final rightPath = Path()
-      ..moveTo(center.dx, center.dy)
-      ..lineTo(center.dx + hw, center.dy - dy)
-      ..lineTo(center.dx + hw, center.dy - dy + boxH)
-      ..lineTo(center.dx, center.dy + boxH)
-      ..close();
-    canvas.drawPath(rightPath, Paint()..color = rightColor);
-
-    // Small shipping label barcode print on right face
-    if (hasLabel) {
-      final labelPaint = Paint()..color = Colors.white.withValues(alpha: 0.85);
-      final labelPath = Path()
-        ..moveTo(center.dx + 4, center.dy + 4)
-        ..lineTo(center.dx + 16, center.dy - 1)
-        ..lineTo(center.dx + 16, center.dy + 12)
-        ..lineTo(center.dx + 4, center.dy + 17)
-        ..close();
-      canvas.drawPath(labelPath, labelPaint);
-
-      // Barcode mini lines
-      final linePaint = Paint()
-        ..color = AppColors.primary
-        ..strokeWidth = 1.0;
-      canvas.drawLine(
-        Offset(center.dx + 7, center.dy + 6),
-        Offset(center.dx + 7, center.dy + 13),
-        linePaint,
-      );
-      canvas.drawLine(
-        Offset(center.dx + 10, center.dy + 4),
-        Offset(center.dx + 10, center.dy + 11),
-        linePaint,
-      );
-      canvas.drawLine(
-        Offset(center.dx + 13, center.dy + 2),
-        Offset(center.dx + 13, center.dy + 9),
-        linePaint,
-      );
+    for (final activity in activities) {
+      final status = activity.status.toLowerCase().replaceAll('-', '_');
+      if (status == 'completed' || status == 'selesai') {
+        completedCount++;
+      } else if (currentActivity == null &&
+          (status == 'in_progress' || status == 'in_transit')) {
+        currentActivity = activity;
+      }
     }
 
-    // Subtle edge highlight lines
-    final strokePaint = Paint()
-      ..color = Colors.black.withValues(alpha: 0.08)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    canvas.drawPath(topPath, strokePaint);
-    canvas.drawPath(leftPath, strokePaint);
-    canvas.drawPath(rightPath, strokePaint);
+    currentActivity ??= activities.firstWhere((a) {
+      final st = a.status.toLowerCase().replaceAll('-', '_');
+      return st != 'completed' && st != 'selesai';
+    }, orElse: () => activities.last);
+
+    final totalCount = activities.length;
+    final ratio = totalCount > 0 ? completedCount / totalCount : 0.0;
+    final stagePrefix = currentActivity.checkpointSequence != null
+        ? 'Tahap ${currentActivity.checkpointSequence}'
+        : 'Tahap';
+
+    final label = completedCount == totalCount
+        ? 'Semua tahap selesai'
+        : '$stagePrefix: ${currentActivity.title}';
+
+    return _StageProgress(
+      currentLabel: label,
+      completedCount: completedCount,
+      totalCount: totalCount,
+      ratio: ratio.clamp(0.0, 1.0),
+    );
   }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Hero Active Task Card matching reference visual design (GTD Navy brand gradient,
-/// prominent ID/title, gold pill action button, and isometric cargo boxes).
-class DashboardActiveTaskCard extends StatelessWidget {
-  const DashboardActiveTaskCard({
-    super.key,
-    this.waybillNumber,
-    this.route,
-    this.assignmentId,
-    this.status = 'in_transit',
-  });
-
-  final String? waybillNumber;
-  final String? route;
-  final String? assignmentId;
-  final String status;
 
   @override
   Widget build(BuildContext context) {
-    final hasTask = assignmentId != null && assignmentId!.isNotEmpty;
+    final active = assignment;
 
     return Container(
-      width: double.infinity,
-      constraints: const BoxConstraints(minHeight: 156),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          colors: [
-            AppColors.primary,
-            AppColors.primaryVariant,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.28),
-            blurRadius: 18,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 24,
+            spreadRadius: 0,
             offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: Stack(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: active == null
+              ? () => context.go('/assignments')
+              : () {
+                  final activeStep = active.activities
+                      .where((a) => a.status == 'in_progress')
+                      .firstOrNull
+                      ?.checkpointSequence;
+                  final targetUrl = activeStep != null
+                      ? '/assignments/${active.id}?step=$activeStep'
+                      : '/assignments/${active.id}';
+                  context.push(targetUrl);
+                },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: active == null
+                ? _buildEmptyBody(context)
+                : _buildActiveBody(context, active),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyBody(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            // Background subtle glow circles
-            Positioned(
-              right: -30,
-              top: -30,
-              child: Container(
-                width: 140,
-                height: 140,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.12),
-                ),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppColors.primary,
+                size: 22,
               ),
             ),
-
-            // 3D Cardboard Packages Graphic on the Right
-            const Positioned(
-              right: 12,
-              bottom: 12,
-              top: 12,
-              width: 140,
-              child: CustomPaint(
-                painter: CargoBoxesPainter(),
-                size: Size(140, 130),
-              ),
-            ),
-
-            // Left Side Operational Details
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.lg,
-                vertical: AppSpacing.md,
-              ),
+            const SizedBox(width: 12),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Tag / Label
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'TUGAS AKTIF HARI INI',
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: 0.6,
-                      ),
+                  Text(
+                    'Tugas Aktif',
+                    style: AppTypography.labelSmall.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // Main Title / Waybill
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
-                    child: Text(
-                      hasTask
-                          ? (waybillNumber ?? 'Penugasan Aktif')
-                          : 'Siap Beroperasi',
-                      style: AppTypography.headlineMedium.copyWith(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        height: 1.15,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  // Subtitle / Route
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 190),
-                    child: Text(
-                      hasTask
-                          ? (route ?? 'Rute Pengiriman Sedang Berjalan')
-                          : 'Semua penugasan operasional telah selesai atau belum dimulai.',
-                      style: AppTypography.bodyMedium.copyWith(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.92),
-                        height: 1.25,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Action Button (matching the dark pill "GET DISCOUNT" style)
-                  InkWell(
-                    onTap: () {
-                      if (hasTask) {
-                        context.push('/assignments/$assignmentId');
-                      } else {
-                        context.go('/assignments');
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.secondary,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.2),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            hasTask ? 'BUKA DETAIL' : 'LIHAT PENUGASAN',
-                            style: AppTypography.labelSmall.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 14,
-                            color: AppColors.primary,
-                          ),
-                        ],
-                      ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tidak Ada Tugas Aktif',
+                    style: AppTypography.titleLarge.copyWith(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -347,7 +200,349 @@ class DashboardActiveTaskCard extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        Text(
+          'Semua penugasan Anda saat ini sudah selesai. Cek riwayat untuk melihat laporan sebelumnya.',
+          style: AppTypography.bodySmall.copyWith(
+            fontSize: 13,
+            height: 1.45,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        SizedBox(
+          height: 44,
+          child: OutlinedButton(
+            onPressed: () => context.go('/history'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: BorderSide(
+                color: AppColors.primary.withValues(alpha: 0.35),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Lihat Riwayat Tugas',
+                  style: AppTypography.buttonText.copyWith(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(
+                  AppIcons.arrowForward,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActiveBody(BuildContext context, Assignment active) {
+    final stageProgress = _resolveStageProgress(active.activities);
+    final activeStep = active.activities
+        .where((a) => a.status == 'in_progress')
+        .firstOrNull
+        ?.checkpointSequence;
+
+    final orig = active.origin?.trim() ?? '';
+    final dest = active.destination?.trim() ?? '';
+    final routeText = (orig.isNotEmpty && dest.isNotEmpty && orig.toLowerCase() != dest.toLowerCase())
+        ? '$orig → $dest'
+        : (orig.isNotEmpty
+            ? orig
+            : (dest.isNotEmpty ? dest : (active.location.trim().isNotEmpty ? active.location.trim() : 'Lokasi belum ditentukan')));
+
+    final cargoText = (active.cargoName?.trim().isNotEmpty ?? false)
+        ? active.cargoName!.trim()
+        : active.title.trim();
+    final qtyText = (active.totalQuantity != null && active.totalQuantity! > 0)
+        ? '${active.totalQuantity!.toStringAsFixed(active.totalQuantity!.truncateToDouble() == active.totalQuantity! ? 0 : 1)} ${(active.unit?.trim().isNotEmpty ?? false) ? active.unit!.trim() : 'Unit'}'
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Tugas Aktif',
+              style: AppTypography.labelSmall.copyWith(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            GtdStatusBadge(
+              status: _resolveBadgeStatus(active.status),
+              label: _resolveStatusLabel(active.status),
+              fontSize: 11,
+              backgroundColor: Colors.white,
+              textColor: AppColors.primary,
+              showDot: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          active.assignmentNumber,
+          style: AppTypography.titleLarge.copyWith(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.3,
+            color: AppColors.textPrimary,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedLocation01,
+                      size: 15,
+                      strokeWidth: 1.9,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      routeText,
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedPackage,
+                      size: 15,
+                      strokeWidth: 1.9,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      qtyText != null ? '$cargoText · $qtyText' : cargoText,
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (stageProgress != null) ...[
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  stageProgress.currentLabel,
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                '${stageProgress.completedCount}/${stageProgress.totalCount} tahap',
+                style: AppTypography.labelSmall.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _buildCheckpointDots(stageProgress),
+        ],
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 46,
+          child: ElevatedButton(
+            onPressed: () {
+              final targetUrl = activeStep != null
+                  ? '/assignments/${active.id}?step=$activeStep'
+                  : '/assignments/${active.id}';
+              context.push(targetUrl);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  activeStep != null
+                      ? 'Lanjutkan Tahap $activeStep'
+                      : 'Buka Detail Tugas',
+                  style: AppTypography.buttonText.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Icon(
+                  AppIcons.arrowForward,
+                  size: 16,
+                  color: Colors.white,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCheckpointDots(_StageProgress progress) {
+    if (progress.totalCount <= 0 || progress.totalCount > 8) {
+      return ClipRRect(
+        borderRadius: AppRadius.borderPill,
+        child: LinearProgressIndicator(
+          value: progress.ratio,
+          minHeight: 6,
+          backgroundColor: AppColors.border,
+          valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        for (int i = 0; i < progress.totalCount; i++) ...[
+          if (i > 0)
+            Expanded(
+              child: Container(
+                height: 2.5,
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  borderRadius: AppRadius.borderPill,
+                  color: i <= progress.completedCount
+                      ? AppColors.primary
+                      : AppColors.border,
+                ),
+              ),
+            ),
+          _CheckpointDot(
+            isCompleted: i < progress.completedCount,
+            isCurrent:
+                i == progress.completedCount &&
+                progress.completedCount < progress.totalCount,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _CheckpointDot extends StatelessWidget {
+  const _CheckpointDot({required this.isCompleted, required this.isCurrent});
+
+  final bool isCompleted;
+  final bool isCurrent;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isCompleted) {
+      return Container(
+        width: 10,
+        height: 10,
+        decoration: const BoxDecoration(
+          color: AppColors.primary,
+          shape: BoxShape.circle,
+        ),
+      );
+    }
+    if (isCurrent) {
+      return Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          color: AppColors.primarySoft,
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.primary, width: 2.5),
+        ),
+      );
+    }
+    return Container(
+      width: 9,
+      height: 9,
+      decoration: const BoxDecoration(
+        color: AppColors.borderStrong,
+        shape: BoxShape.circle,
       ),
     );
   }
+}
+
+class _StageProgress {
+  const _StageProgress({
+    required this.currentLabel,
+    required this.completedCount,
+    required this.totalCount,
+    required this.ratio,
+  });
+
+  final String currentLabel;
+  final int completedCount;
+  final int totalCount;
+  final double ratio;
 }

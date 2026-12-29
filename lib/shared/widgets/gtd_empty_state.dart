@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import 'gtd_button.dart';
@@ -31,20 +32,30 @@ class GtdEmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            icon ??
-                const Icon(
-                  Icons.inbox_outlined,
-                  size: 64,
-                  color: AppColors.textSecondary,
-                ),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.center,
+              child:
+                  icon ??
+                  const Icon(
+                    AppIcons.inbox,
+                    size: AppIconSize.xl,
+                    color: AppColors.primary,
+                  ),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.headlineMedium,
+              style: AppTypography.titleLarge,
             ),
             if (description != null) ...[
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.xs2),
               Text(
                 description!,
                 textAlign: TextAlign.center,
@@ -53,7 +64,12 @@ class GtdEmptyState extends StatelessWidget {
             ],
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: AppSpacing.lg),
-              GtdButton(label: actionLabel!, onPressed: onAction, width: 200),
+              GtdButton(
+                label: actionLabel!,
+                onPressed: onAction,
+                width: 200,
+                height: 44,
+              ),
             ],
           ],
         ),

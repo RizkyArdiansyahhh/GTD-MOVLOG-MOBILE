@@ -1,25 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hugeicons/hugeicons.dart';
 
-import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/error_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_icons.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/id_generator.dart';
-import '../../../../shared/widgets/gtd_button.dart';
 import '../../../master_data/domain/entities/master_entities.dart';
 import '../../../master_data/presentation/providers/master_data_providers.dart';
 import '../../domain/entities/movement.dart';
 import '../../domain/entities/packing_list_progress.dart';
 
-/// Bottom sheet form for adding a new physical movement (Tongkang on Step 1,
-/// Truck on Step 3) backed by live master data from the API with manual
-/// fallback ("Lainnya (Input Manual)"), duplicate detection, and clear
-/// loading/error/success states.
+/// Clean bottom sheet form for adding a physical armada (Tongkang on Step 1,
+/// Truk on Step 3) backed by live master data with manual input fallback
+/// ("Lainnya (Input Manual)") and duplicate detection.
 class AddMovementDialog extends ConsumerStatefulWidget {
   const AddMovementDialog({
     super.key,
@@ -59,17 +54,13 @@ class AddMovementDialog extends ConsumerStatefulWidget {
 class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
   static const String _otherOptionValue = '__other__';
 
-  String? _selectedParentId;
   String? _selectedBargeId;
   String? _selectedTruckId;
   final TextEditingController _manualNameController = TextEditingController();
-  final TextEditingController _capacityController = TextEditingController();
   final TextEditingController _callSignController = TextEditingController();
   final TextEditingController _brandModelController = TextEditingController();
   final TextEditingController _vendorNameController = TextEditingController();
-  final TextEditingController _allocationController = TextEditingController();
   late final String _clientEventId;
-  bool _confirmedOverAllocation = false;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -77,9 +68,6 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
   void initState() {
     super.initState();
     _clientEventId = IdGenerator.generateUuid();
-    if (widget.sequence == 3 && widget.availableParents.isNotEmpty) {
-      _selectedParentId = widget.availableParents.first.id;
-    }
 
     // If a previous provider call errored (e.g. before login), invalidate on open
     // so live master data is fetched cleanly.
@@ -98,11 +86,9 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
   @override
   void dispose() {
     _manualNameController.dispose();
-    _capacityController.dispose();
     _callSignController.dispose();
     _brandModelController.dispose();
     _vendorNameController.dispose();
-    _allocationController.dispose();
     super.dispose();
   }
 
@@ -117,12 +103,9 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
     String? parentMovementId,
     dynamic bargeId,
     dynamic truckId,
-    double? capacityTon,
     String? callSign,
     String? brandModel,
     String? vendorName,
-    double? allocatedQuantity,
-    String? allocatedUnit,
   }) async {
     final trimmed = selectedName.trim();
     if (trimmed.isEmpty) {
@@ -143,20 +126,6 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
       return;
     }
 
-    final allocSummary = widget.allocationSummary;
-    if (widget.sequence <= 2 &&
-        allocatedQuantity != null &&
-        allocSummary != null &&
-        allocSummary.totalPackingList > 0 &&
-        allocatedQuantity > allocSummary.remainingUnallocated + 0.0005 &&
-        !_confirmedOverAllocation) {
-      setState(() {
-        _confirmedOverAllocation = true;
-        _errorMessage = null;
-      });
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -168,12 +137,12 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
         parentMovementId,
         bargeId: bargeId,
         truckId: truckId,
-        capacityTon: capacityTon,
+        capacityTon: null,
         callSign: callSign,
         brandModel: brandModel,
         vendorName: vendorName,
-        allocatedQuantity: allocatedQuantity,
-        allocatedUnit: allocatedUnit,
+        allocatedQuantity: null,
+        allocatedUnit: null,
         clientEventId: _clientEventId,
       );
       if (!mounted) return;
@@ -191,10 +160,11 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
   @override
   Widget build(BuildContext context) {
     final isStep1 = widget.sequence <= 2;
-    final sheetTitle = isStep1
-        ? 'Tambah Tongkang Baru'
-        : 'Tambah Armada Truk Baru';
+    final sheetTitle = isStep1 ? 'Tambah Tongkang' : 'Tambah Truk';
     final armadaTypeLabel = isStep1 ? 'Tongkang' : 'Truk';
+    final armadaSubtitle = isStep1
+        ? 'Pilih tongkang dari daftar atau input manual'
+        : 'Pilih truk dari daftar atau input manual';
 
     final bargesAsync = isStep1 ? ref.watch(masterBargesProvider) : null;
     final trucksAsync = !isStep1 ? ref.watch(masterTrucksProvider) : null;
@@ -223,14 +193,6 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
               trucks.first)
         : null;
 
-    final Movement? selectedParent =
-        !isStep1 && widget.availableParents.isNotEmpty
-        ? (widget.availableParents
-                  .where((p) => p.id == _selectedParentId)
-                  .firstOrNull ??
-              widget.availableParents.first)
-        : null;
-
     final String selectedDisplayName = isManualMode
         ? _manualNameController.text.trim()
         : (isStep1
@@ -239,6 +201,10 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
 
     final bool isDuplicateSelected = _isDuplicateName(selectedDisplayName);
     final bool isBusy = _isLoading || isMasterLoading;
+    final bool canSubmit =
+        !isBusy &&
+        !isDuplicateSelected &&
+        (!isManualMode || selectedDisplayName.isNotEmpty);
 
     return Container(
       decoration: const BoxDecoration(
@@ -252,12 +218,7 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
             bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              12,
-              AppSpacing.lg,
-              AppSpacing.lg,
-            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -267,34 +228,33 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                   child: Container(
                     width: 36,
                     height: 4,
-                    margin: const EdgeInsets.only(bottom: 14),
+                    margin: const EdgeInsets.only(bottom: 16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFCBD5E1),
-                      borderRadius: BorderRadius.circular(2),
+                      color: const Color(0xFFE2E8F0),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
 
-                // Header with Armada Icon
+                // Header
                 Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 42,
+                      height: 42,
                       decoration: BoxDecoration(
-                        color: AppColors.primarySoft,
+                        color: const Color(0xFFF8FAFC),
                         borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       alignment: Alignment.center,
-                      child: AppAssetIcon(
-                        assetPath: isStep1
-                            ? AppAssets.bargeIconPath
-                            : AppAssets.truckIconPath,
-                        size: 32,
-                        cacheWidth: 96,
-                        fallbackIcon: isStep1
-                            ? AppIcons.vessel
-                            : AppIcons.truck,
+                      child: HugeIcon(
+                        icon: isStep1
+                            ? HugeIcons.strokeRoundedCargoShip
+                            : HugeIcons.strokeRoundedContainerTruck01,
+                        size: 20,
+                        color: AppColors.primary,
+                        strokeWidth: 2.0,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -304,7 +264,7 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                         children: [
                           Text(
                             sheetTitle,
-                            style: AppTypography.headlineMedium.copyWith(
+                            style: AppTypography.titleMedium.copyWith(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: AppColors.textPrimary,
@@ -312,9 +272,9 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Pilih dari daftar master atau input manual',
+                            armadaSubtitle,
                             style: AppTypography.bodySmall.copyWith(
-                              fontSize: 12,
+                              fontSize: 11.5,
                               color: AppColors.textSecondary,
                             ),
                           ),
@@ -322,73 +282,37 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                       ),
                     ),
                     if (!_isLoading)
-                      IconButton(
-                        icon: const Icon(
-                          AppIcons.close,
-                          size: AppIconSize.action,
+                      InkWell(
+                        onTap: () => Navigator.of(context).pop(null),
+                        borderRadius: BorderRadius.circular(10),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedCancel01,
+                            size: 20,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                        color: AppColors.textSecondary,
-                        onPressed: () => Navigator.of(context).pop(null),
-                        tooltip: 'Tutup',
                       ),
                   ],
                 ),
 
-                const SizedBox(height: AppSpacing.md),
-                const Divider(height: 1, color: AppColors.borderSubtle),
-                const SizedBox(height: AppSpacing.md),
-
-                // Allocation Summary Card (Decision 7a: Total, Allocated, Remaining)
-                if (widget.allocationSummary != null &&
-                    widget.allocationSummary!.totalPackingList > 0) ...[
-                  _buildAllocationSummaryBox(widget.allocationSummary!),
-                  const SizedBox(height: AppSpacing.md),
-                ] else if (widget.remainingQuotaText != null &&
-                    widget.remainingQuotaText!.isNotEmpty) ...[
-                  Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySoft,
-                      borderRadius: AppRadius.borderSm,
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          AppIcons.cargo,
-                          size: 16,
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Sisa kuota sesi belum dialokasikan: ${widget.remainingQuotaText}',
-                            style: AppTypography.labelSmall.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Divider(height: 1, color: AppColors.borderSubtle),
+                ),
 
                 // Error State Banner (API Error / Validation / Duplicate Plate)
                 if (_errorMessage != null || isDuplicateSelected) ...[
                   Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF2F2),
-                      borderRadius: AppRadius.borderSm,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFFCA5A5)),
                     ),
                     child: Row(
@@ -397,7 +321,7 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                         const Icon(
                           AppIcons.warning,
                           color: Color(0xFFDC2626),
-                          size: 18,
+                          size: 17,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -406,7 +330,7 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                                 (isStep1
                                     ? 'Tongkang "$selectedDisplayName" sudah terdaftar di tahap ini.'
                                     : 'Plat nomor "$selectedDisplayName" sudah terdaftar di tahap ini.'),
-                            style: AppTypography.bodyMedium.copyWith(
+                            style: AppTypography.bodySmall.copyWith(
                               color: const Color(0xFFB91C1C),
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
@@ -421,14 +345,14 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                 // Master Load Error Hint (without blocking manual input)
                 if (masterError != null && !isMasterLoading) ...[
                   Container(
-                    margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                    margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 9,
                     ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFFBEB),
-                      borderRadius: AppRadius.borderSm,
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFFDE68A)),
                     ),
                     child: Row(
@@ -455,20 +379,23 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
 
                 // Master Data Selection Label
                 Text(
-                  'PILIH $armadaTypeLabel *'.toUpperCase(),
+                  'Pilih $armadaTypeLabel',
                   style: AppTypography.labelSmall.copyWith(
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textMuted,
-                    fontSize: 11,
+                    color: AppColors.textPrimary,
+                    fontSize: 12.5,
                   ),
                 ),
                 const SizedBox(height: 8),
 
                 if (isMasterLoading)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    alignment: Alignment.center,
+                    child: const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.2),
                     ),
                   )
                 else if (isStep1 && barges.isNotEmpty) ...[
@@ -477,70 +404,56 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                       value: isManualMode
                           ? _otherOptionValue
                           : selectedBarge?.id,
+                      dropdownColor: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      focusColor: Colors.transparent,
                       isExpanded: true,
-                      icon: const Icon(
-                        AppIcons.arrowDropDown,
-                        size: 24,
-                        color: AppColors.primary,
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowDown01,
+                        size: 18,
+                        color: AppColors.textSecondary,
                       ),
                       items: [
                         ...barges.map((barge) {
-                          final cap =
-                              barge.capacityTon != null &&
-                                  barge.capacityTon! > 0
-                              ? ' (${barge.capacityTon!.toInt()} Ton)'
-                              : '';
                           return DropdownMenuItem<String>(
                             value: barge.id,
                             child: Row(
                               children: [
-                                const AppAssetIcon(
-                                  assetPath: AppAssets.bargeIconPath,
-                                  size: 22,
-                                  cacheWidth: 64,
-                                  fallbackIcon: AppIcons.vessel,
+                                const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedCargoShip,
+                                  size: 17,
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     barge.name,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ),
                                   ),
                                 ),
-                                if (cap.isNotEmpty) ...[
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    cap.trim(),
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
                               ],
                             ),
                           );
                         }),
-                        const DropdownMenuItem<String>(
+                        DropdownMenuItem<String>(
                           value: _otherOptionValue,
                           child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.edit_note_rounded,
                                 size: 18,
                                 color: AppColors.primary,
                               ),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Text(
                                 'Lainnya (Input Manual)',
-                                style: TextStyle(
-                                  fontSize: 14,
+                                style: AppTypography.bodyMedium.copyWith(
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
                                 ),
@@ -565,36 +478,38 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                       value: isManualMode
                           ? _otherOptionValue
                           : selectedTruck?.id,
+                      dropdownColor: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      focusColor: Colors.transparent,
                       isExpanded: true,
-                      icon: const Icon(
-                        AppIcons.arrowDropDown,
-                        size: 24,
-                        color: AppColors.primary,
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedArrowDown01,
+                        size: 18,
+                        color: AppColors.textSecondary,
                       ),
                       items: [
                         ...trucks.map((truck) {
                           final vendorInfo =
                               truck.vendorName != null &&
                                   truck.vendorName!.isNotEmpty
-                              ? ' - ${truck.vendorName}'
+                              ? ' • ${truck.vendorName}'
                               : '';
                           return DropdownMenuItem<String>(
                             value: truck.id,
                             child: Row(
                               children: [
-                                const AppAssetIcon(
-                                  assetPath: AppAssets.truckIconPath,
-                                  size: 22,
-                                  cacheWidth: 64,
-                                  fallbackIcon: AppIcons.truck,
+                                const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedContainerTruck01,
+                                  size: 17,
+                                  color: AppColors.primary,
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     '${truck.licensePlate}$vendorInfo',
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      fontSize: 13.5,
                                       fontWeight: FontWeight.w600,
                                       color: AppColors.textPrimary,
                                     ),
@@ -604,20 +519,20 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                             ),
                           );
                         }),
-                        const DropdownMenuItem<String>(
+                        DropdownMenuItem<String>(
                           value: _otherOptionValue,
                           child: Row(
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.edit_note_rounded,
                                 size: 18,
                                 color: AppColors.primary,
                               ),
-                              SizedBox(width: 10),
+                              const SizedBox(width: 10),
                               Text(
                                 'Lainnya (Input Manual)',
-                                style: TextStyle(
-                                  fontSize: 14,
+                                style: AppTypography.bodyMedium.copyWith(
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary,
                                 ),
@@ -640,21 +555,21 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
 
                 // Manual Input Fields
                 if (!isMasterLoading && isManualMode) ...[
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: 10),
                   _buildManualField(
                     controller: _manualNameController,
                     enabled: !isBusy,
                     icon: isStep1 ? AppIcons.vessel : AppIcons.truck,
                     hintText: isStep1
-                        ? 'Nama tongkang * (mis. TB. Nusantara)'
-                        : 'Plat nomor truk * (mis. B 9988 XYZ)',
+                        ? 'Nama tongkang (mis. TB. Nusantara)'
+                        : 'Plat nomor truk (mis. B 9988 XYZ)',
                     capitalization: isStep1
                         ? TextCapitalization.words
                         : TextCapitalization.characters,
                     onChanged: (_) => setState(() => _errorMessage = null),
                   ),
                   if (isStep1) ...[
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: 10),
                     _buildManualField(
                       controller: _callSignController,
                       enabled: !isBusy,
@@ -663,15 +578,15 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                       capitalization: TextCapitalization.characters,
                     ),
                   ] else ...[
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: 10),
                     _buildManualField(
                       controller: _brandModelController,
                       enabled: !isBusy,
                       icon: Icons.local_shipping_outlined,
-                      hintText: 'Merek / tipe truk (opsional, mis. Hino 500)',
+                      hintText: 'Merek dan tipe truk (opsional, mis. Hino 500)',
                       capitalization: TextCapitalization.words,
                     ),
-                    const SizedBox(height: AppSpacing.sm),
+                    const SizedBox(height: 10),
                     _buildManualField(
                       controller: _vendorNameController,
                       enabled: !isBusy,
@@ -680,285 +595,102 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
                       capitalization: TextCapitalization.words,
                     ),
                   ],
-                  const SizedBox(height: AppSpacing.sm),
-                  _buildManualField(
-                    controller: _capacityController,
-                    enabled: !isBusy,
-                    icon: Icons.scale_outlined,
-                    hintText: isStep1
-                        ? 'Kapasitas tongkang dalam Ton (opsional)'
-                        : 'Kapasitas truk dalam Ton (opsional)',
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-                    ],
-                  ),
                 ],
 
-                // Step 1 Optional Allocation Input (Tongkang only; Truck does not set allocation per Decision 7c)
-                if (isStep1 && !isMasterLoading) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'ALOKASI MUATAN TONGKANG (OPSIONAL)',
-                    style: AppTypography.labelSmall.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textMuted,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildManualField(
-                    controller: _allocationController,
-                    enabled: !isBusy,
-                    icon: Icons.pie_chart_outline_rounded,
-                    hintText:
-                        'Alokasi (${widget.allocationSummary?.unit ?? "Ton"}, opsional)',
-                    keyboardType:
-                        (widget.allocationSummary?.cargoType == 'COUNT')
-                        ? TextInputType.number
-                        : const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters:
-                        (widget.allocationSummary?.cargoType == 'COUNT')
-                        ? [FilteringTextInputFormatter.digitsOnly]
-                        : [FilteringTextInputFormatter.allow(RegExp(r'[\d.]'))],
-                    onChanged: (_) {
-                      if (_confirmedOverAllocation) {
-                        setState(() => _confirmedOverAllocation = false);
-                      }
-                    },
-                  ),
-                  if (_confirmedOverAllocation &&
-                      widget.allocationSummary != null) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFFBEB),
-                        borderRadius: AppRadius.borderSm,
-                        border: Border.all(color: const Color(0xFFFDE68A)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            AppIcons.warning,
-                            color: Color(0xFFD97706),
-                            size: 16,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Alokasi melebihi sisa kuota belum dialokasikan (${widget.allocationSummary!.remainingUnallocated} ${widget.allocationSummary!.unit}). Ketuk tombol di bawah lagi untuk melanjutkan.',
-                              style: AppTypography.bodySmall.copyWith(
-                                color: const Color(0xFF92400E),
-                                fontSize: 11.5,
-                              ),
+                const SizedBox(height: 22),
+
+                // Balanced Side-by-Side Action Buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: OutlinedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        ],
+                          child: const Text(
+                            'Batal',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: SizedBox(
+                        height: 46,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: const Color(0xFFCBD5E1),
+                            disabledForegroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: !canSubmit
+                              ? null
+                              : () => _handleSubmit(
+                                  selectedName: selectedDisplayName,
+                                  parentMovementId: null,
+                                  bargeId: isStep1 && !isManualMode
+                                      ? selectedBarge?.id
+                                      : null,
+                                  truckId: !isStep1 && !isManualMode
+                                      ? selectedTruck?.id
+                                      : null,
+                                  callSign: isStep1 && isManualMode
+                                      ? _callSignController.text.trim()
+                                      : null,
+                                  brandModel: !isStep1 && isManualMode
+                                      ? _brandModelController.text.trim()
+                                      : null,
+                                  vendorName: !isStep1 && isManualMode
+                                      ? _vendorNameController.text.trim()
+                                      : null,
+                                ),
+                          child: _isLoading
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : Text(
+                                  sheetTitle,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
                   ],
-                ],
-
-                const SizedBox(height: AppSpacing.md),
-
-                // Step 3 Parent Dropdown: Tongkang Asal (if available)
-                if (!isStep1 && widget.availableParents.isNotEmpty) ...[
-                  Text(
-                    'MUATAN DARI TONGKANG ASAL',
-                    style: AppTypography.labelSmall.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textMuted,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _buildDropdownContainer(
-                    child: DropdownButton<String>(
-                      value: selectedParent?.id,
-                      isExpanded: true,
-                      icon: const Icon(
-                        AppIcons.arrowDropDown,
-                        size: 24,
-                        color: AppColors.primary,
-                      ),
-                      items: widget.availableParents.map((parent) {
-                        return DropdownMenuItem<String>(
-                          value: parent.id,
-                          child: Row(
-                            children: [
-                              const AppAssetIcon(
-                                assetPath: AppAssets.bargeIconPath,
-                                size: 20,
-                                cacheWidth: 64,
-                                fallbackIcon: AppIcons.vessel,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  parent.movementName,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
-                      onChanged: isBusy
-                          ? null
-                          : (val) {
-                              setState(() {
-                                _selectedParentId = val;
-                              });
-                            },
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                ],
-
-                const SizedBox(height: AppSpacing.sm),
-
-                // Submit Button
-                GtdButton(
-                  label: isStep1 ? 'TAMBAH TONGKANG' : 'TAMBAH TRUK',
-                  isLoading: _isLoading,
-                  onPressed:
-                      (isBusy ||
-                          isDuplicateSelected ||
-                          (isManualMode && selectedDisplayName.isEmpty))
-                      ? null
-                      : () => _handleSubmit(
-                          selectedName: selectedDisplayName,
-                          parentMovementId: selectedParent?.id,
-                          bargeId: isStep1 && !isManualMode
-                              ? selectedBarge?.id
-                              : null,
-                          truckId: !isStep1 && !isManualMode
-                              ? selectedTruck?.id
-                              : null,
-                          capacityTon: isManualMode
-                              ? double.tryParse(_capacityController.text.trim())
-                              : null,
-                          callSign: isStep1 && isManualMode
-                              ? _callSignController.text.trim()
-                              : null,
-                          brandModel: !isStep1 && isManualMode
-                              ? _brandModelController.text.trim()
-                              : null,
-                          vendorName: !isStep1 && isManualMode
-                              ? _vendorNameController.text.trim()
-                              : null,
-                          allocatedQuantity: isStep1
-                              ? double.tryParse(
-                                  _allocationController.text.trim(),
-                                )
-                              : null,
-                          allocatedUnit: isStep1
-                              ? widget.allocationSummary?.unit
-                              : null,
-                        ),
                 ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildAllocationSummaryBox(AllocationSummary summary) {
-    String fmt(double v) =>
-        v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);
-    final unit = summary.unit;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.borderSubtle),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Total Packing List',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 10.5,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${fmt(summary.totalPackingList)} $unit',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Dialokasikan',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 10.5,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${fmt(summary.allocatedQuantity)} $unit',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Sisa Kuota',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 10.5,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${fmt(summary.remainingUnallocated)} $unit',
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -969,19 +701,19 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
     required IconData icon,
     required String hintText,
     TextCapitalization capitalization = TextCapitalization.none,
-    TextInputType? keyboardType,
-    List<TextInputFormatter>? inputFormatters,
     ValueChanged<String>? onChanged,
   }) {
     return TextField(
       controller: controller,
       enabled: enabled,
       textCapitalization: capitalization,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
       onChanged: onChanged,
+      style: AppTypography.bodyMedium.copyWith(
+        fontSize: 13.5,
+        color: AppColors.textPrimary,
+      ),
       decoration: InputDecoration(
-        prefixIcon: Icon(icon, size: 20, color: AppColors.textSecondary),
+        prefixIcon: Icon(icon, size: 19, color: AppColors.textSecondary),
         hintText: hintText,
         hintStyle: AppTypography.bodySmall.copyWith(
           color: AppColors.textMuted,
@@ -994,16 +726,16 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
           vertical: 12,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.4),
         ),
       ),
     );
@@ -1011,11 +743,11 @@ class _AddMovementDialogState extends ConsumerState<AddMovementDialog> {
 
   Widget _buildDropdownContainer({required Widget child}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border, width: 1.0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: DropdownButtonHideUnderline(child: child),
     );

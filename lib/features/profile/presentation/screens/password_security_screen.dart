@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -58,7 +59,7 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(AppIcons.arrowBack, size: AppIconSize.action),
           color: AppColors.textPrimary,
           onPressed: () => context.pop(),
         ),
@@ -86,9 +87,9 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
                   activeColor: AppColors.primary,
                   contentPadding: EdgeInsets.zero,
                   secondary: const Icon(
-                    Icons.fingerprint_rounded,
+                    AppIcons.fingerprint,
                     color: AppColors.textPrimary,
-                    size: 24,
+                    size: AppIconSize.cardLg,
                   ),
                   title: Text(
                     'Biometric Login',
@@ -220,16 +221,14 @@ class _PasswordSecurityScreenState extends State<PasswordSecurityScreen> {
           obscureText: obscureText,
           decoration: InputDecoration(
             prefixIcon: const Icon(
-              Icons.lock_outline_rounded,
-              size: 20,
+              AppIcons.lock,
+              size: AppIconSize.form,
               color: AppColors.textSecondary,
             ),
             suffixIcon: IconButton(
               icon: Icon(
-                obscureText
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                size: 20,
+                obscureText ? AppIcons.visibilityOff : AppIcons.visibility,
+                size: AppIconSize.form,
                 color: AppColors.textSecondary,
               ),
               onPressed: onToggleVisibility,

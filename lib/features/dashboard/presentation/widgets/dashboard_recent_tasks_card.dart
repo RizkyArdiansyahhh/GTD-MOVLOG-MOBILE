@@ -1,218 +1,290 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/recent_activity.dart';
 
-/// Recent Shipping / Penugasan Terbaru list card matching reference screenshot:
-/// circular status icons (orange for on the way, green for completed),
-/// 'ID NUMBER' badge, bold waybill ID, route subtitle, and status text on the right.
+/// Shipment-matched `#F5F6F8` soft pill rows directly on the white canvas,
+/// echoing [MovementCard] with clean white dot indicators, white status pills,
+/// and subtle chevron affordance without heavy table borders.
 class DashboardRecentTasksCard extends StatelessWidget {
-  const DashboardRecentTasksCard({super.key, required this.activities});
+  const DashboardRecentTasksCard({
+    super.key,
+    required this.activities,
+    this.onSeeAllTap,
+  });
 
   final List<RecentActivity> activities;
+  final VoidCallback? onSeeAllTap;
+
+  String _formatDetails(RecentActivity item) {
+    final first = item.origin.trim();
+    final second = item.destination.trim();
+    if (first.isNotEmpty && second.isNotEmpty && first != second) {
+      return '$first → $second';
+    }
+    return first.isNotEmpty ? first : second;
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (activities.isEmpty) {
-      return Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.textPrimary.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: AppColors.background,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.inventory_2_outlined,
-                  size: 26,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
               Text(
-                'Belum Ada Pengiriman Terbaru',
-                style: AppTypography.headlineMedium.copyWith(
-                  fontSize: 14,
+                'Penugasan Terbaru',
+                style: AppTypography.titleSmall.copyWith(
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                'Penugasan yang diterima akan muncul di sini.',
-                style: AppTypography.labelSmall.copyWith(
-                  color: AppColors.textSecondary,
-                  fontSize: 12,
+              if (onSeeAllTap != null)
+                Material(
+                  color: Colors.transparent,
+                  borderRadius: AppRadius.borderPill,
+                  child: InkWell(
+                    onTap: onSeeAllTap,
+                    borderRadius: AppRadius.borderPill,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Text(
+                        'Lihat Semua',
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
-      );
-    }
+        if (activities.isEmpty)
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Belum Ada Penugasan',
+                    style: AppTypography.titleMedium.copyWith(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Penugasan yang aktif atau terbaru akan muncul di sini.',
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          _buildListRows(context),
+      ],
+    );
+  }
 
+  Widget _buildListRows(BuildContext context) {
     final displayItems = activities.take(4).toList();
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: [
           BoxShadow(
-            color: AppColors.textPrimary.withValues(alpha: 0.04),
-            blurRadius: 12,
+            color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+            blurRadius: 10,
             offset: const Offset(0, 3),
           ),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: ListView.separated(
+        padding: EdgeInsets.zero,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: displayItems.length,
-        separatorBuilder: (context, index) => Divider(
+        separatorBuilder: (context, index) => const Divider(
           height: 1,
           thickness: 1,
-          indent: 68,
-          endIndent: AppSpacing.md,
-          color: AppColors.border.withValues(alpha: 0.7),
+          indent: 16,
+          endIndent: 16,
+          color: Color(0xFFF1F5F9),
         ),
         itemBuilder: (context, index) {
           final item = displayItems[index];
-          final isFirst = index == 0;
-          final isLast = index == displayItems.length - 1;
 
-          final isTransit =
-              item.status.toLowerCase().contains('transit') ||
-              item.status.toLowerCase().contains('way') ||
-              item.status.toLowerCase().contains('progress');
+          final normalized = item.status.toLowerCase().replaceAll('-', '_');
           final isDelivered =
-              item.status.toLowerCase().contains('deliver') ||
-              item.status.toLowerCase().contains('complete') ||
-              item.status.toLowerCase().contains('selesai');
+              normalized.contains('deliver') ||
+              normalized.contains('complete') ||
+              normalized.contains('selesai');
+          final isActive =
+              normalized.contains('transit') ||
+              normalized.contains('progress') ||
+              normalized == 'active';
 
-          final statusColor = isTransit
-              ? AppColors.statusInTransit
-              : isDelivered
-              ? AppColors.statusSuccess
-              : AppColors.statusPending;
+          final statusText = isDelivered
+              ? 'Selesai'
+              : isActive
+              ? 'Aktif'
+              : 'Menunggu';
 
-          final statusText = isTransit
-              ? 'On the way'
-              : isDelivered
-              ? 'Completed'
-              : 'Pending';
-
-          return InkWell(
-            onTap: () => context.push('/assignments/${item.id}'),
-            borderRadius: BorderRadius.vertical(
-              top: isFirst ? const Radius.circular(20) : Radius.zero,
-              bottom: isLast ? const Radius.circular(20) : Radius.zero,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: 14,
-              ),
-              child: Row(
-                children: [
-                  // 1. Circular Status Icon (matching reference screenshot)
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: statusColor,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: statusColor.withValues(alpha: 0.28),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: Icon(
-                        Icons.inventory_2_outlined,
-                        size: 22,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(width: AppSpacing.md),
-
-                  // 2. Center: ID NUMBER + Waybill + Route
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => context.push('/assignments/${item.id}'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          'ID NUMBER',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.5,
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: isDelivered
+                                ? const Color(0xFFECFDF5)
+                                : isActive
+                                ? const Color(0xFFF0F9FF)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Center(
+                            child: HugeIcon(
+                              icon: isDelivered
+                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                  : HugeIcons.strokeRoundedPackage,
+                              size: 18,
+                              strokeWidth: 1.9,
+                              color: isDelivered
+                                  ? const Color(0xFF059669)
+                                  : isActive
+                                  ? AppColors.primary
+                                  : AppColors.textMuted,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          item.waybillNumber,
-                          style: AppTypography.bodyMedium.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            item.waybillNumber,
+                            style: AppTypography.titleSmall.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${item.origin} ➔ ${item.destination}',
-                          style: AppTypography.labelSmall.copyWith(
-                            color: AppColors.textSecondary,
-                            fontSize: 11,
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          decoration: BoxDecoration(
+                            color: (isActive || isDelivered)
+                                ? AppColors.primary
+                                : const Color(0xFFE2E8F0),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            statusText,
+                            style: AppTypography.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: (isActive || isDelivered)
+                                  ? Colors.white
+                                  : AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          AppIcons.chevronRight,
+                          size: 16,
+                          color: AppColors.textMuted,
                         ),
                       ],
                     ),
-                  ),
-
-                  const SizedBox(width: AppSpacing.sm),
-
-                  // 3. Right: Status Label (On the way / Completed)
-                  Text(
-                    statusText,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                  ),
-                ],
+                    if (item.origin.trim().isNotEmpty ||
+                        item.destination.trim().isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 46),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (item.origin.trim().isNotEmpty)
+                              Text(
+                                item.origin.trim(),
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            if (item.destination.trim().isNotEmpty &&
+                                item.destination.trim() !=
+                                    item.origin.trim()) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                item.destination.trim(),
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           );

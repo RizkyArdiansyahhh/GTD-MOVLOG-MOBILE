@@ -12,6 +12,10 @@ class OnlineMovementRepository implements MovementRepository {
   final Map<String, ({String id, String key})> _pendingCreateAttempts = {};
   final Map<String, String> _pendingUpdateKeys = {};
 
+  /// Non-blocking server warnings returned by the latest [createMovement] call
+  /// (e.g. `allocation_exceeds_remaining`, `similar_movement_name`).
+  List<Map<String, dynamic>> lastWarnings = const [];
+
   bool _isRetryableFailure(ApiException e) =>
       e.isNetworkError ||
       e.statusCode == null ||
@@ -81,6 +85,8 @@ class OnlineMovementRepository implements MovementRepository {
     String? allocatedUnit,
     String? clientEventId,
   }) async {
+    lastWarnings = const [];
+
     dynamic normalizeMasterEntityId(dynamic value) {
       if (value is String) {
         return int.tryParse(value.trim()) ?? value;
@@ -137,6 +143,7 @@ class OnlineMovementRepository implements MovementRepository {
       }
 
       _pendingCreateAttempts.remove(attemptSig);
+      lastWarnings = response.warnings;
 
       final data = response.data;
       if (data != null) {
@@ -251,7 +258,7 @@ class OnlineMovementRepository implements MovementRepository {
       allocatedQuantity: allocatedQty,
       movedQuantity: movedQty,
       sequence: (raw['sequence'] as num?)?.toInt() ?? fallbackSequence,
-      status: raw['status']?.toString() ?? 'in_progress',
+      status: raw['status']?.toString().toLowerCase() ?? 'in_progress',
       isPendingSync: false,
       syncedAt: raw['updated_at']?.toString(),
     );

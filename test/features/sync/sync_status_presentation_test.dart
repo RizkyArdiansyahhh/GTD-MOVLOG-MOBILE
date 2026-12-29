@@ -13,6 +13,7 @@ import 'package:gtd_mobile_app/core/sync/outbox_processor.dart';
 import 'package:gtd_mobile_app/core/sync/sync_engine.dart';
 import 'package:gtd_mobile_app/core/sync/sync_providers.dart';
 import 'package:gtd_mobile_app/core/sync/sync_types.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/features/auth/domain/entities/auth_session.dart';
 import 'package:gtd_mobile_app/features/auth/domain/entities/auth_user.dart';
 import 'package:gtd_mobile_app/features/auth/domain/repositories/auth_repository.dart';
@@ -652,7 +653,7 @@ void main() {
 
         expect(find.text('Online'), findsOneWidget);
         expect(find.textContaining('All changes synced'), findsOneWidget);
-        expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.success), findsOneWidget);
       },
     );
 
@@ -682,7 +683,7 @@ void main() {
         find.text('Changes will sync when connection returns'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.offline), findsOneWidget);
     });
 
     testWidgets('Renders lock badge when Auth Required', (tester) async {
@@ -706,7 +707,7 @@ void main() {
 
       expect(find.text('Sign in required'), findsOneWidget);
       expect(find.textContaining('1 changes preserved'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
+      expect(find.byIcon(AppIcons.lock), findsOneWidget);
     });
 
     testWidgets('Renders syncing progress spinner when Syncing', (

@@ -85,32 +85,10 @@ class SplashScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(4),
                     child: Row(
                       children: [
-                        // Register Button (Gold Fill)
+                        // Sign in Button (Gold Fill)
                         Expanded(
                           child: Material(
                             color: AppColors.secondary,
-                            borderRadius: AppRadius.borderSm,
-                            child: InkWell(
-                              borderRadius: AppRadius.borderSm,
-                              onTap: () => context.go('/login'),
-                              child: Center(
-                                child: Text(
-                                  'Register',
-                                  style: AppTypography.buttonText.copyWith(
-                                    color: AppColors.primary,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        // Sign in Button (White Fill)
-                        Expanded(
-                          child: Material(
-                            color: AppColors.surface,
                             borderRadius: AppRadius.borderSm,
                             child: InkWell(
                               borderRadius: AppRadius.borderSm,

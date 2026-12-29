@@ -137,7 +137,7 @@ void main() {
 
       // Verify bottom sheet modal opened
       expect(find.text('Catat Progress Bongkar'), findsOneWidget);
-      expect(find.text('JUMLAH TONASE (TON) *'), findsOneWidget);
+      expect(find.text('JUMLAH TONASE (TON)'), findsOneWidget);
       expect(find.text('CATATAN PEMBONGKARAN (OPSIONAL)'), findsOneWidget);
       expect(find.text('Simpan Catatan Bongkar'), findsOneWidget);
 
@@ -152,6 +152,47 @@ void main() {
       // Bottom sheet closed and success snackbar shown
       expect(find.text('Catat Progress Bongkar'), findsNothing);
       expect(find.textContaining('berhasil disimpan'), findsOneWidget);
+    });
+
+    testWidgets('Renders equipment badge and remaining status recap', (
+      WidgetTester tester,
+    ) async {
+      final repo = _MockRepoWithLogs([
+        const DischargeProgressLogEntity(
+          id: 'log-1',
+          shippingSessionId: 'session-001',
+          movementId: 'mv-001',
+          reportId: 'rep-001',
+          quantity: 50.0,
+          eventAt: '2026-10-26T08:00:00Z',
+          notes: '[Excavator 1] Memindahkan barang dari Tongkang 1',
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        _wrap(
+          const DischargeProgressLoggerWidget(
+            sessionId: 'session-001',
+            checkpointId: 'cp-001',
+            movementId: 'mv-001',
+            allocatedQuantity: 100.0,
+            unit: 'UNIT',
+          ),
+          repo,
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Check recap: 50 dipindahkan, 50 tersisa (matching Client PDF example)
+      expect(find.text('Dipindahkan: 50.0 UNIT'), findsOneWidget);
+      expect(find.text('Tersisa: 50.0 UNIT'), findsOneWidget);
+      expect(find.text('50.0%'), findsOneWidget);
+
+      // Check equipment badge & notes in timeline
+      expect(find.text('Excavator 1'), findsOneWidget);
+      expect(find.text('+50.0 UNIT'), findsOneWidget);
+      expect(find.text('[Excavator 1] Memindahkan barang dari Tongkang 1'), findsOneWidget);
     });
   });
 }

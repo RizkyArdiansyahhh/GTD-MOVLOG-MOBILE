@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/error_constants.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_box_icon.dart';
 import '../../../../shared/widgets/gtd_button.dart';
 import '../../../../shared/widgets/gtd_card.dart';
 import '../../../../shared/widgets/gtd_text_field.dart';
+import '../../domain/entities/auth_state.dart';
 import '../providers/auth_providers.dart';
 
 /// Professional Login Screen matching GTD reference design layout.
@@ -39,6 +42,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  static final RegExp _emailRegex = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   Future<void> _submitForm() async {
     FocusScope.of(context).unfocus();
 
@@ -46,16 +51,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
 
-    ref.read(loginNotifierProvider.notifier).reset();
-
-    final username = _usernameController.text.trim();
+    final email = _usernameController.text.trim();
     final password = _passwordController.text.trim();
 
-    await ref.read(loginNotifierProvider.notifier).login(username, password);
+    await ref.read(loginNotifierProvider.notifier).login(email, password);
 
     if (mounted) {
       final state = ref.read(loginNotifierProvider);
-      if (state.hasValue && state.value == true) {
+      if (state.isSuccess) {
         final redirect = GoRouterState.of(
           context,
         ).uri.queryParameters['redirect'];
@@ -72,29 +75,55 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   String? _validateUsername(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Email or Username is required';
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return ErrorConstants.emailRequired;
     }
-    if (value.contains('@') && !value.contains('.')) {
-      return 'Please enter a valid email address';
+    if (!_emailRegex.hasMatch(trimmed)) {
+      return ErrorConstants.emailInvalid;
     }
     return null;
   }
 
   String? _validatePassword(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Password is required';
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return ErrorConstants.passwordRequired;
     }
-    if (value.trim().length < 4) {
-      return 'Password must be at least 4 characters';
+    if (trimmed.length < 4) {
+      return ErrorConstants.passwordMinLength;
     }
     return null;
+  }
+
+  IconData _resolveErrorIcon(AppErrorCategory category) {
+    switch (category) {
+      case AppErrorCategory.network:
+        return Icons.wifi_off_rounded;
+      case AppErrorCategory.auth:
+      case AppErrorCategory.permission:
+        return Icons.lock_outline_rounded;
+      case AppErrorCategory.rateLimit:
+        return Icons.timer_outlined;
+      case AppErrorCategory.validation:
+      case AppErrorCategory.server:
+      case AppErrorCategory.unknown:
+        return AppIcons.error;
+    }
+  }
+
+  void _onInputChanged(String _) {
+    ref.read(loginNotifierProvider.notifier).clearError();
   }
 
   @override
   Widget build(BuildContext context) {
     final loginState = ref.watch(loginNotifierProvider);
+    final globalAuthState = ref.watch(globalAuthProvider);
     final isLoading = loginState.isLoading;
+    final showSessionExpiredBanner = !loginState.hasError &&
+        !loginState.isSuccess &&
+        globalAuthState.status == AuthStatus.authRequired;
 
     return Scaffold(
       backgroundColor: AppColors.primary,
@@ -165,27 +194,64 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         // Error Banner if Login Failed
                         if (loginState.hasError) ...[
                           GtdCard(
-                            color: AppColors.statusError.withValues(alpha: 0.1),
+                            color: AppColors.statusError.withValues(alpha: 0.08),
                             borderColor: AppColors.statusError.withValues(
-                              alpha: 0.3,
+                              alpha: 0.35,
                             ),
                             padding: AppSpacing.paddingMd,
                             child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.error_outline_rounded,
+                                Icon(
+                                  _resolveErrorIcon(loginState.error!.category),
                                   color: AppColors.statusError,
-                                  size: 22,
+                                  size: AppIconSize.card,
                                 ),
                                 const SizedBox(width: AppSpacing.sm),
                                 Expanded(
-                                  child: Text(
-                                    loginState.error.toString(),
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: AppColors.statusError,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        loginState.error!.title,
+                                        style: AppTypography.titleSmall.copyWith(
+                                          color: AppColors.statusError,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        loginState.error!.message,
+                                        style: AppTypography.bodySmall.copyWith(
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      if (loginState.error!.hint != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          loginState.error!.hint!,
+                                          style:
+                                              AppTypography.labelSmall.copyWith(
+                                            color: AppColors.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
+                                ),
+                                IconButton(
+                                  onPressed: () => ref
+                                      .read(loginNotifierProvider.notifier)
+                                      .clearError(),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(),
+                                  icon: const Icon(
+                                    Icons.close,
+                                    size: 18,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  tooltip: 'Tutup pesan error',
                                 ),
                               ],
                             ),
@@ -193,45 +259,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(height: AppSpacing.md),
                         ],
 
-                        // Success Banner (Simulated UX success)
-                        if (loginState.value == true) ...[
-                          GtdCard(
-                            color: AppColors.statusSuccess.withValues(
-                              alpha: 0.1,
-                            ),
-                            borderColor: AppColors.statusSuccess.withValues(
-                              alpha: 0.3,
-                            ),
-                            padding: AppSpacing.paddingMd,
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.check_circle_outline_rounded,
-                                  color: AppColors.statusSuccess,
-                                  size: 22,
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                Expanded(
-                                  child: Text(
-                                    'Login successful! (Simulated UI State)',
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: AppColors.statusSuccess,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                        ],
-
-                        // Email / Username Field
+                        // Email Field
                         GtdTextField(
                           hint: 'Enter Email',
                           controller: _usernameController,
                           keyboardType: TextInputType.emailAddress,
                           enabled: !isLoading,
+                          onChanged: _onInputChanged,
                           validator: _validateUsername,
                         ),
 
@@ -243,13 +277,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           controller: _passwordController,
                           obscureText: _obscurePassword,
                           enabled: !isLoading,
+                          onChanged: _onInputChanged,
                           suffixIcon: IconButton(
                             icon: Icon(
                               _obscurePassword
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
+                                  ? AppIcons.visibilityOff
+                                  : AppIcons.visibility,
                               color: AppColors.primary,
-                              size: 20,
+                              size: AppIconSize.form,
                             ),
                             onPressed: _togglePasswordVisibility,
                           ),
@@ -312,31 +347,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           label: 'Sign in',
                           isLoading: isLoading,
                           onPressed: isLoading ? null : _submitForm,
-                        ),
-
-                        const SizedBox(height: AppSpacing.lg),
-
-                        // Footer Link (Don't have an account? Register)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              "Don't have an account? ",
-                              style: AppTypography.labelSmall,
-                            ),
-                            GestureDetector(
-                              onTap: () {
-                                // Register handler placeholder
-                              },
-                              child: Text(
-                                'Register',
-                                style: AppTypography.labelSmall.copyWith(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
                         ),
 
                         const SizedBox(height: AppSpacing.md),

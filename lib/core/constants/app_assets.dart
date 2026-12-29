@@ -8,10 +8,10 @@ import '../theme/app_icons.dart';
 class AppAssets {
   const AppAssets._();
 
-  static const String bargeIconPath = 'assets/icons/barge_icon.webp';
-  static const String truckIconPath = 'assets/icons/truck_icon.webp';
+  static const String bargeIconPath = 'assets/icons/barge_icon.png';
+  static const String truckIconPath = 'assets/icons/truck_icon.png';
   static const String notAvailableIconPath =
-      'assets/icons/not_available_icon.webp';
+      'assets/icons/not_acailable_icon.webp';
 
   static const AssetImage bargeIcon = AssetImage(bargeIconPath);
   static const AssetImage truckIcon = AssetImage(truckIconPath);

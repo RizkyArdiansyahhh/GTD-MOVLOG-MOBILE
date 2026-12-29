@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -37,9 +38,9 @@ class LogoutDialog extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: const Icon(
-              Icons.logout_rounded,
+              AppIcons.logout,
               color: AppColors.statusError,
-              size: 24,
+              size: AppIconSize.cardLg,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

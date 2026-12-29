@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -19,7 +20,7 @@ class AboutUsScreen extends StatelessWidget {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(AppIcons.arrowBack, size: AppIconSize.action),
           color: AppColors.textPrimary,
           onPressed: () => context.pop(),
         ),
@@ -66,7 +67,7 @@ class AboutUsScreen extends StatelessWidget {
                     ),
                     child: const Center(
                       child: Icon(
-                        Icons.local_shipping_rounded,
+                        AppIcons.shipment,
                         size: 38,
                         color: AppColors.secondary,
                       ),
@@ -152,17 +153,17 @@ class AboutUsScreen extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: const Icon(
-                      Icons.description_outlined,
+                      AppIcons.report,
                       color: AppColors.textPrimary,
-                      size: 20,
+                      size: AppIconSize.card,
                     ),
                     title: Text(
                       'Syarat & Ketentuan Layanan',
                       style: AppTypography.bodyMedium.copyWith(fontSize: 14),
                     ),
                     trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
+                      AppIcons.chevronRight,
+                      size: AppIconSize.action,
                       color: AppColors.textSecondary,
                     ),
                     onTap: () {},
@@ -170,17 +171,17 @@ class AboutUsScreen extends StatelessWidget {
                   const Divider(height: 1, color: AppColors.border),
                   ListTile(
                     leading: const Icon(
-                      Icons.privacy_tip_outlined,
+                      AppIcons.privacyTip,
                       color: AppColors.textPrimary,
-                      size: 20,
+                      size: AppIconSize.card,
                     ),
                     title: Text(
                       'Kebijakan Privasi',
                       style: AppTypography.bodyMedium.copyWith(fontSize: 14),
                     ),
                     trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
+                      AppIcons.chevronRight,
+                      size: AppIconSize.action,
                       color: AppColors.textSecondary,
                     ),
                     onTap: () {},
@@ -188,17 +189,17 @@ class AboutUsScreen extends StatelessWidget {
                   const Divider(height: 1, color: AppColors.border),
                   ListTile(
                     leading: const Icon(
-                      Icons.verified_outlined,
+                      AppIcons.verified,
                       color: AppColors.textPrimary,
-                      size: 20,
+                      size: AppIconSize.card,
                     ),
                     title: Text(
                       'Lisensi Open Source',
                       style: AppTypography.bodyMedium.copyWith(fontSize: 14),
                     ),
                     trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
+                      AppIcons.chevronRight,
+                      size: AppIconSize.action,
                       color: AppColors.textSecondary,
                     ),
                     onTap: () {},

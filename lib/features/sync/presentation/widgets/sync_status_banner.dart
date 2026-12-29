@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../models/sync_ui_state.dart';
 import '../providers/sync_ui_providers.dart';
 
-/// Reusable operational sync status banner communicating network, outbox, and sync state.
+/// Reusable operational sync status banner styled as a crisp white card
+/// with subtle hairline border and soft elevation so it reads cleanly over both
+/// the top navy gradient and plain white canvases.
 class SyncStatusBanner extends ConsumerWidget {
-  const SyncStatusBanner({super.key, this.margin});
+  const SyncStatusBanner({super.key, this.margin, this.onTap});
 
   final EdgeInsetsGeometry? margin;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,137 +27,110 @@ class SyncStatusBanner extends ConsumerWidget {
 
     return Container(
       margin: margin,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm + 2,
-      ),
       decoration: BoxDecoration(
-        color: visual.backgroundColor,
-        borderRadius: AppRadius.borderMd,
-        border: Border.all(color: visual.borderColor, width: 1.0),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE9EEF5), width: 1),
+        boxShadow: AppShadows.card,
       ),
-      child: Row(
-        children: [
-          // Status Icon or Progress
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: visual.iconContainerColor,
-              shape: BoxShape.circle,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
             ),
-            child: Center(
-              child: state.isSyncing
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.0,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          visual.accentColor,
-                        ),
-                      ),
-                    )
-                  : Icon(visual.icon, size: 18, color: visual.accentColor),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm + 4),
-
-          // Status Content Text
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Text(
-                      state.title,
-                      style: AppTypography.bodyMedium.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: visual.titleColor,
-                      ),
-                    ),
-                    if (state.hasFailures &&
-                        state.badgeType != SyncUiBadgeType.warning) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.statusError.withAlpha(30),
-                          borderRadius: AppRadius.borderSm,
-                        ),
-                        child: Text(
-                          '${state.failedCount} failed',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.statusError,
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceTray,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: state.isSyncing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.0,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
+                            ),
+                          )
+                        : Icon(
+                            visual.icon,
+                            size: 18,
+                            color: visual.iconColor,
                           ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        state.title,
+                        style: AppTypography.titleSmall.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        state.subtitle,
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  state.subtitle,
-                  style: AppTypography.labelSmall.copyWith(
-                    fontSize: 11,
-                    color: visual.subtitleColor,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
+                if (state.isRetryEnabled) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  InkWell(
+                    borderRadius: AppRadius.borderPill,
+                    onTap: () async {
+                      await onRetry();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: AppRadius.borderPill,
+                      ),
+                      child: Text(
+                        'Retry',
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-
-          // Manual Retry Action Button
-          if (state.isRetryEnabled) ...[
-            const SizedBox(width: AppSpacing.sm),
-            InkWell(
-              borderRadius: AppRadius.borderSm,
-              onTap: () async {
-                await onRetry();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: visual.accentColor.withAlpha(20),
-                  borderRadius: AppRadius.borderSm,
-                  border: Border.all(
-                    color: visual.accentColor.withAlpha(60),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.refresh_rounded,
-                      size: 13,
-                      color: visual.accentColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Retry',
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: visual.accentColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -162,84 +139,41 @@ class SyncStatusBanner extends ConsumerWidget {
     switch (type) {
       case SyncUiBadgeType.synced:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFF0FDF4),
-          borderColor: Color(0xFFBBF7D0),
-          iconContainerColor: Color(0xFFDCFCE7),
-          accentColor: Color(0xFF16A34A),
-          titleColor: Color(0xFF14532D),
-          subtitleColor: Color(0xFF15803D),
-          icon: Icons.check_circle_rounded,
+          icon: AppIcons.success,
+          iconColor: AppColors.primary,
         );
       case SyncUiBadgeType.offline:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFF8FAFC),
-          borderColor: AppColors.border,
-          iconContainerColor: Color(0xFFE2E8F0),
-          accentColor: AppColors.textSecondary,
-          titleColor: AppColors.textPrimary,
-          subtitleColor: AppColors.textSecondary,
-          icon: Icons.cloud_off_rounded,
+          icon: AppIcons.offline,
+          iconColor: AppColors.textSecondary,
         );
       case SyncUiBadgeType.syncing:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFEFF6FF),
-          borderColor: Color(0xFFBFDBFE),
-          iconContainerColor: Color(0xFFDBEAFE),
-          accentColor: AppColors.statusInTransit,
-          titleColor: Color(0xFF1E3A8A),
-          subtitleColor: Color(0xFF2563EB),
-          icon: Icons.sync_rounded,
+          icon: AppIcons.sync,
+          iconColor: AppColors.primary,
         );
       case SyncUiBadgeType.authRequired:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFFFFBEB),
-          borderColor: Color(0xFFFDE68A),
-          iconContainerColor: Color(0xFFFEF3C7),
-          accentColor: Color(0xFFD97706),
-          titleColor: Color(0xFF78350F),
-          subtitleColor: Color(0xFFB45309),
-          icon: Icons.lock_outline_rounded,
+          icon: AppIcons.lock,
+          iconColor: AppColors.statusWarning,
         );
       case SyncUiBadgeType.error:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFFEF2F2),
-          borderColor: Color(0xFFFECACA),
-          iconContainerColor: Color(0xFFFEE2E2),
-          accentColor: AppColors.statusError,
-          titleColor: Color(0xFF7F1D1D),
-          subtitleColor: Color(0xFFB91C1C),
-          icon: Icons.error_outline_rounded,
+          icon: AppIcons.error,
+          iconColor: AppColors.statusErrorDark,
         );
       case SyncUiBadgeType.warning:
         return const _VisualTokens(
-          backgroundColor: Color(0xFFFFFBEB),
-          borderColor: Color(0xFFFDE68A),
-          iconContainerColor: Color(0xFFFEF3C7),
-          accentColor: Color(0xFFD97706),
-          titleColor: Color(0xFF78350F),
-          subtitleColor: Color(0xFFB45309),
-          icon: Icons.warning_amber_rounded,
+          icon: AppIcons.warning,
+          iconColor: AppColors.statusWarning,
         );
     }
   }
 }
 
 class _VisualTokens {
-  const _VisualTokens({
-    required this.backgroundColor,
-    required this.borderColor,
-    required this.iconContainerColor,
-    required this.accentColor,
-    required this.titleColor,
-    required this.subtitleColor,
-    required this.icon,
-  });
+  const _VisualTokens({required this.icon, required this.iconColor});
 
-  final Color backgroundColor;
-  final Color borderColor;
-  final Color iconContainerColor;
-  final Color accentColor;
-  final Color titleColor;
-  final Color subtitleColor;
   final IconData icon;
+  final Color iconColor;
 }

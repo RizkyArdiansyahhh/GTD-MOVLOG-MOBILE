@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -136,7 +137,7 @@ class ReportTaskItemCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.person_outline_rounded,
+                          AppIcons.profile,
                           size: 13,
                           color: AppColors.textSecondary,
                         ),
@@ -168,7 +169,7 @@ class ReportTaskItemCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.photo_library_outlined,
+                          AppIcons.gallery,
                           size: 13,
                           color: AppColors.statusInTransit,
                         ),
@@ -270,8 +271,8 @@ class ReportTaskItemCard extends StatelessWidget {
                       const SizedBox(width: 4),
                       Icon(
                         isCompleted
-                            ? Icons.visibility_outlined
-                            : Icons.arrow_forward_rounded,
+                            ? AppIcons.visibility
+                            : AppIcons.arrowForward,
                         size: 13,
                         color: isCompleted
                             ? AppColors.textPrimary

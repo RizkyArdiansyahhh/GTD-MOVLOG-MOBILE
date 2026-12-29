@@ -168,7 +168,7 @@ class OfflineAssignmentRepository implements AssignmentRepository {
   }
 
   @override
-  Future<void> refreshAssignments() async {
+  Future<void> refreshAssignments({bool pruneStaleSessions = false}) async {
     if (_apiClient == null) return;
 
     int currentPage = 1;
@@ -176,6 +176,7 @@ class OfflineAssignmentRepository implements AssignmentRepository {
     const int maxPagesGuard = 100;
 
     final fetchedServerIds = <String>{};
+    bool reachedAuthoritativeLastPage = false;
 
     while (currentPage <= lastPage && currentPage <= maxPagesGuard) {
       final response = await _apiClient.get<List<dynamic>>(
@@ -253,12 +254,41 @@ class OfflineAssignmentRepository implements AssignmentRepository {
       final meta = response.meta;
       if (meta != null && meta['last_page'] != null) {
         lastPage = (meta['last_page'] as num).toInt();
+        if (currentPage >= lastPage) {
+          reachedAuthoritativeLastPage = true;
+        }
       } else {
         break;
       }
 
       currentPage++;
     }
+
+    if (pruneStaleSessions && reachedAuthoritativeLastPage) {
+      final keepIds = <String>{
+        ...fetchedServerIds,
+        ...await _collectPendingSessionIds(),
+      };
+      await _db.shippingSessionsDao.clearAllStaleSessions(keepIds);
+    }
+  }
+
+  Future<Set<String>> _collectPendingSessionIds() async {
+    final protectedIds = await _db.shippingSessionsDao.getDirtySessionIds();
+    final ops = await _db.outboxOperationsDao.getAllOperations();
+    final sessionPathRegex = RegExp(r'/sessions/([^/]+)');
+    for (final op in ops) {
+      if (op.status == 'SYNCED') continue;
+      if (op.entityType == 'session' && op.entityId.isNotEmpty) {
+        protectedIds.add(op.entityId);
+      }
+      final match = sessionPathRegex.firstMatch(op.endpointPath);
+      final sid = match?.group(1);
+      if (sid != null && sid.isNotEmpty) {
+        protectedIds.add(sid);
+      }
+    }
+    return protectedIds;
   }
 
   @override

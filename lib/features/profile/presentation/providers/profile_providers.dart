@@ -1,58 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/error_constants.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../../features/auth/presentation/providers/auth_providers.dart';
-import '../../data/repositories/offline_profile_repository.dart';
+import '../../data/repositories/online_profile_repository.dart';
 import '../../domain/entities/profile.dart';
 import '../../domain/repositories/profile_repository.dart';
 
-/// Provider for [ProfileRepository] interface.
+/// Provider for [ProfileRepository] interface using Online-Only API repository.
 final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final storage = ref.watch(secureTokenStorageProvider);
-  return OfflineProfileRepository(apiClient: apiClient, storage: storage);
+  return OnlineProfileRepository(apiClient: apiClient, storage: storage);
 });
 
-/// FutureProvider fetching user profile details.
+/// FutureProvider fetching user profile details directly from Laravel API.
 final profileProvider = FutureProvider<Profile>((ref) async {
+  ref.watch(globalAuthProvider.select((s) => s.isAuthenticated));
   final repository = ref.watch(profileRepositoryProvider);
-  final currentUser = ref.watch(currentUserProvider);
 
   try {
     return await repository.getProfile();
   } catch (e) {
-    // If live API / repo throws (e.g. 401 or network error), but currentUser is present,
-    // fallback gracefully to display the authenticated worker's profile.
-    if (currentUser != null) {
-      return Profile(
-        id: currentUser.id,
-        employeeId: currentUser.id.length >= 6
-            ? 'EMP-${currentUser.id.substring(currentUser.id.length - 6).toUpperCase()}'
-            : 'EMP-${currentUser.id.toUpperCase()}',
-        fullName: currentUser.name.isNotEmpty
-            ? currentUser.name
-            : 'Petugas Lapangan',
-        email: currentUser.email,
-        phone: currentUser.phone ?? '+62 812-3456-7890',
-        department: 'Operasional Lapangan',
-        role: currentUser.isFieldWorker
-            ? 'Field Worker'
-            : (currentUser.roles.isNotEmpty
-                ? currentUser.roles.first
-                : 'Field Worker'),
-        currentShift: 'Shift Pagi (06:00 - 18:00)',
-        assignedArea: 'Pelabuhan Semayang',
-        status: currentUser.status,
-        lastActivity: 'Aktif',
-      );
-    }
-
     if (e is ApiException && (e.statusCode == 401 || e.statusCode == 403)) {
-      // Transition global auth to authRequired so the user is prompted to re-authenticate
       ref.read(globalAuthProvider.notifier).markAuthRequired(
-        message: 'Sesi login telah berakhir. Silakan login kembali.',
-      );
+            message: ErrorConstants.sessionExpiredMessage,
+          );
     }
     rethrow;
   }

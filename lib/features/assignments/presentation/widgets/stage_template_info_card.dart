@@ -436,6 +436,11 @@ class StageTemplateInfoCard extends StatelessWidget {
             required: true,
           ),
           PhotoSlotSnapshot(
+            fieldKey: 'tire_photos',
+            label: 'Foto Ban',
+            required: false,
+          ),
+          PhotoSlotSnapshot(
             fieldKey: 'foto_lashing_truk',
             label: 'Foto Lashing Cargo di Truk',
             required: true,

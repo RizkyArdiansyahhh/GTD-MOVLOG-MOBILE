@@ -1,30 +1,42 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:dio/dio.dart';
 
+import '../constants/error_constants.dart';
 import 'api_config.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
 
 /// Clean HTTP abstraction for GTD REST API communication.
 class ApiClient {
-  ApiClient({String? baseUrl, Dio? dio, String? initialToken})
-    : _baseUrl = ApiConfig.normalizeBaseUrl(baseUrl ?? defaultBaseUrl),
-      _token = initialToken,
-      _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              baseUrl: ApiConfig.normalizeBaseUrl(baseUrl ?? defaultBaseUrl),
-              connectTimeout: const Duration(seconds: 10),
-              receiveTimeout: const Duration(seconds: 15),
-              headers: {'Accept': 'application/json'},
-            ),
-          );
+  ApiClient({
+    String? baseUrl,
+    Dio? dio,
+    String? initialToken,
+    void Function(ApiException exception)? onUnauthorized,
+  }) : _baseUrl = ApiConfig.normalizeBaseUrl(baseUrl ?? defaultBaseUrl),
+       _token = initialToken,
+       _onUnauthorized = onUnauthorized,
+       _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: ApiConfig.normalizeBaseUrl(baseUrl ?? defaultBaseUrl),
+               connectTimeout: const Duration(seconds: 10),
+               receiveTimeout: const Duration(seconds: 15),
+               headers: {
+                 'Accept': 'application/json',
+                 'X-App-Version': appVersion,
+               },
+             ),
+           );
 
+  static const String appVersion = '1.0.0';
   static String get defaultBaseUrl => ApiConfig.resolveBaseUrl();
 
   final String _baseUrl;
   final Dio _dio;
+  void Function(ApiException exception)? _onUnauthorized;
   String? _token;
 
   String get baseUrl => _baseUrl;
@@ -34,12 +46,19 @@ class ApiClient {
     _token = token;
   }
 
+  void setOnUnauthorizedCallback(
+    void Function(ApiException exception)? callback,
+  ) {
+    _onUnauthorized = callback;
+  }
+
   Options _buildOptions({
     Map<String, dynamic>? headers,
     String? idempotencyKey,
   }) {
     final mergedHeaders = <String, dynamic>{
       'Accept': 'application/json',
+      'X-App-Version': appVersion,
       if (_token != null && _token!.isNotEmpty)
         'Authorization': 'Bearer $_token',
       if (idempotencyKey != null && idempotencyKey.isNotEmpty)
@@ -77,6 +96,42 @@ class ApiClient {
     } on DioException catch (e) {
       throw _normalizeDioException(e);
     } catch (e) {
+      throw ApiException(message: e.toString(), isNetworkError: true);
+    }
+  }
+
+  /// Downloads binary bytes (e.g., PDF export) using the authenticated Dio client.
+  Future<List<int>> downloadBytes(String path) async {
+    try {
+      final opts = _buildOptions(
+        headers: const {'Accept': 'application/pdf, application/json'},
+      );
+      final response = await _dio.get<List<int>>(
+        _normalizeEndpoint(path),
+        options: opts.copyWith(
+          responseType: ResponseType.bytes,
+          receiveTimeout: const Duration(seconds: 45),
+        ),
+      );
+      return response.data ?? const <int>[];
+    } on DioException catch (e) {
+      final raw = e.response?.data;
+      if (raw is List<int> && raw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(utf8.decode(raw));
+          if (decoded is Map && decoded['message'] != null) {
+            throw ApiException(
+              message: decoded['message'].toString(),
+              statusCode: e.response?.statusCode,
+            );
+          }
+        } catch (err) {
+          if (err is ApiException) rethrow;
+        }
+      }
+      throw _normalizeDioException(e);
+    } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException(message: e.toString(), isNetworkError: true);
     }
   }
@@ -186,6 +241,7 @@ class ApiClient {
     String? actionKey,
     String? clientEventId,
     bool? allowMultiple,
+    String? dischargeSessionId,
     double? latitude,
     double? longitude,
     String? capturedAt,
@@ -208,11 +264,14 @@ class ApiClient {
         'field_key': fieldKey,
         if (caption != null && caption.isNotEmpty) 'caption': caption,
         if (takenAt != null && takenAt.isNotEmpty) 'taken_at': takenAt,
-        if (capturedAt != null && capturedAt.isNotEmpty) 'captured_at': capturedAt,
+        if (capturedAt != null && capturedAt.isNotEmpty)
+          'captured_at': capturedAt,
         if (actionKey != null && actionKey.isNotEmpty) 'action_key': actionKey,
         if (clientEventId != null && clientEventId.isNotEmpty)
           'client_event_id': clientEventId,
         if (allowMultiple != null) 'allow_multiple': allowMultiple,
+        if (dischargeSessionId != null && dischargeSessionId.isNotEmpty)
+          'discharge_session_id': dischargeSessionId,
         if (latitude != null) 'latitude': latitude,
         if (longitude != null) 'longitude': longitude,
       });
@@ -256,8 +315,34 @@ class ApiClient {
   ApiException _normalizeDioException(DioException e) {
     final response = e.response;
     if (response == null) {
-      return ApiException(
-        message: e.message ?? 'Network connection error.',
+      final rawMsg = '${e.message ?? ''} ${e.error ?? ''}'.toLowerCase();
+      if (rawMsg.contains('connection refused')) {
+        return ApiException(
+          message:
+              '${ErrorConstants.connectionRefusedMessage} ${ErrorConstants.connectionRefusedHint(_baseUrl)}',
+          errorCode: ErrorConstants.codeConnectionRefused,
+          isNetworkError: true,
+        );
+      }
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.sendTimeout ||
+          e.type == DioExceptionType.receiveTimeout) {
+        return const ApiException(
+          message: ErrorConstants.networkTimeoutMessage,
+          errorCode: ErrorConstants.codeNetworkTimeout,
+          isNetworkError: true,
+        );
+      }
+      if (e.type == DioExceptionType.badCertificate) {
+        return const ApiException(
+          message: ErrorConstants.sslErrorMessage,
+          errorCode: ErrorConstants.codeSslError,
+          isNetworkError: true,
+        );
+      }
+      return const ApiException(
+        message: ErrorConstants.networkUnavailableMessage,
+        errorCode: ErrorConstants.codeNetworkUnavailable,
         isNetworkError: true,
       );
     }
@@ -282,7 +367,7 @@ class ApiClient {
       message = response.data as String;
     }
 
-    return ApiException(
+    final apiException = ApiException(
       statusCode: statusCode,
       errorCode: errorCode,
       message: message,
@@ -290,5 +375,13 @@ class ApiClient {
       isNetworkError: false,
       retryAfterSeconds: retryAfterSeconds,
     );
+
+    if (statusCode == 401 &&
+        !e.requestOptions.path.contains('/auth/login') &&
+        !e.requestOptions.path.contains('/auth/logout')) {
+      _onUnauthorized?.call(apiException);
+    }
+
+    return apiException;
   }
 }

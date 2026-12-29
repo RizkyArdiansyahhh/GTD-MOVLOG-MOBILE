@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -23,13 +24,13 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
       'code': 'id',
       'name': 'Bahasa Indonesia',
       'native': 'Bahasa Indonesia',
-      'flag': '🇮🇩',
+      'badge': 'ID',
     },
     {
       'code': 'en',
       'name': 'English',
       'native': 'English (United States)',
-      'flag': '🇺🇸',
+      'badge': 'EN',
     },
   ];
 
@@ -41,7 +42,7 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(AppIcons.arrowBack, size: AppIconSize.action),
           color: AppColors.textPrimary,
           onPressed: () => context.pop(),
         ),
@@ -108,7 +109,19 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                   ),
                   child: Row(
                     children: [
-                      Text(lang['flag']!, style: const TextStyle(fontSize: 22)),
+                      GtdIconBadge(
+                        icon: AppIcons.translate,
+                        color: isSelected
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                        backgroundColor: isSelected
+                            ? AppColors.primarySoft
+                            : AppColors.surfaceSubtle,
+                        size: 38,
+                        iconSize: AppIconSize.form,
+                        borderRadius: 11,
+                        filled: isSelected,
+                      ),
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Column(
@@ -132,9 +145,11 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                       ),
                       if (isSelected)
                         const Icon(
-                          Icons.check_circle_rounded,
+                          AppIcons.success,
                           color: AppColors.primary,
-                          size: 22,
+                          size: AppIconSize.card,
+                          fill: 1.0,
+                          weight: 500.0,
                         ),
                     ],
                   ),

@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/sync/sync_providers.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -20,6 +20,9 @@ import '../../domain/entities/template_snapshot.dart';
 import '../providers/report_providers.dart';
 import '../widgets/discharge_progress_logger_widget.dart';
 import '../widgets/event_toggle_field_widget.dart';
+import '../widgets/searchable_packing_list_picker.dart';
+import '../../../assignments/presentation/providers/assignment_providers.dart';
+import '../../../dashboard/presentation/providers/dashboard_providers.dart';
 import '../../../master_data/presentation/providers/master_data_providers.dart';
 
 /// Data class holding state for an individual armada/vehicle entry
@@ -217,8 +220,8 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                   ),
                   IconButton(
                     icon: const Icon(
-                      Icons.close_rounded,
-                      size: 20,
+                      AppIcons.close,
+                      size: AppIconSize.action,
                       color: Color(0xFF64748B),
                     ),
                     onPressed: () => Navigator.pop(ctx),
@@ -241,10 +244,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                     color: const Color(0xFF06283A).withValues(alpha: 0.1),
                     borderRadius: AppRadius.borderMd,
                   ),
-                  child: const Icon(
-                    Icons.camera_alt_rounded,
-                    color: Color(0xFF06283A),
-                  ),
+                  child: const Icon(AppIcons.camera, color: Color(0xFF06283A)),
                 ),
                 title: const Text(
                   'Buka Kamera',
@@ -276,10 +276,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                     color: const Color(0xFFF6C343).withValues(alpha: 0.2),
                     borderRadius: AppRadius.borderMd,
                   ),
-                  child: const Icon(
-                    Icons.photo_library_rounded,
-                    color: Color(0xFFB45309),
-                  ),
+                  child: const Icon(AppIcons.gallery, color: Color(0xFFB45309)),
                 ),
                 title: const Text(
                   'Pilih dari Galeri',
@@ -328,17 +325,16 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
         }
       }
     } catch (e) {
-      // Fallback for emulator / devices without working camera driver
-      setState(() {
-        entry.photoMap[slotKey] = kDemoCargoPhotoUrl;
-      });
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Foto "$slotLabel" terlampir (Mode Demo/Simulasi)'),
-            duration: const Duration(seconds: 1),
-            backgroundColor: AppColors.primary,
+            content: Text(
+              source == ImageSource.camera
+                  ? 'Kamera tidak tersedia pada perangkat atau simulator ini. Silakan pilih foto dari Galeri.'
+                  : 'Gagal memilih foto "$slotLabel": $e',
+            ),
+            duration: const Duration(seconds: 3),
+            backgroundColor: AppColors.statusError,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -366,7 +362,8 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
 
     // Step 4 Validation: POD photo & recipient check
     if (_currentStageSeq == 4) {
-      final recipient = allFieldValues['nama_penerima_site'] ??
+      final recipient =
+          allFieldValues['nama_penerima_site'] ??
           allFieldValues['nama_penerima'] ??
           allFieldValues.entries
               .firstWhere(
@@ -427,12 +424,17 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
         .read(reportSubmissionNotifierProvider.notifier)
         .submitReport(reportToSubmit);
 
-    if (success) {
-      // Immediately push report and photo metadata to backend server
-      await ref.read(syncEngineProvider).syncNow();
-    }
-
     if (success && mounted) {
+      ref.invalidate(
+        reportDraftProvider((
+          assignmentId: widget.assignmentId,
+          activityId: widget.activityId,
+        )),
+      );
+      ref.invalidate(assignmentDetailProvider(widget.assignmentId));
+      ref.invalidate(assignmentListProvider);
+      ref.invalidate(dashboardSummaryProvider);
+      ref.invalidate(recentActivitiesProvider);
       context.go(
         '/assignments/${widget.assignmentId}/report/${widget.activityId}/success',
       );
@@ -456,7 +458,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
         backgroundColor: const Color(0xFF06283A),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: const Icon(AppIcons.arrowBack, color: Colors.white),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -763,7 +765,9 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                     key: ValueKey('discharge_logger_${entry.id}'),
                     sessionId: widget.assignmentId,
                     checkpointId: widget.activityId,
-                    movementId: entry.id.isNotEmpty ? entry.id : widget.activityId,
+                    movementId: entry.id.isNotEmpty
+                        ? entry.id
+                        : widget.activityId,
                     allocatedQuantity: 1000.0,
                   ),
                   const SizedBox(height: AppSpacing.sm),
@@ -824,10 +828,54 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                         );
                         final items = packingAsync.valueOrNull;
                         if (items != null && items.isNotEmpty) {
-                          options = items.map((i) => i.label).toList();
-                        } else {
-                          options = ['Cargo Utama (1,000 TON)', 'SESUAI_SURAT_JALAN'];
+                          final matched = items
+                              .where(
+                                (i) =>
+                                    i.label == controller.text ||
+                                    i.rawName == controller.text ||
+                                    i.marksNumber == controller.text ||
+                                    i.id == controller.text,
+                              )
+                              .firstOrNull;
+                          return Padding(
+                            key: ValueKey(
+                              'field_container_${entry.id}_$fieldKey',
+                            ),
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${f.label} *',
+                                  style: AppTypography.labelSmall.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                SearchablePackingListPicker(
+                                  items: items,
+                                  selectedItem: matched,
+                                  readOnly: isSubmitting,
+                                  hintText: 'Cari atau pilih nomor marking',
+                                  onChanged: (val) {
+                                    if (val != null) {
+                                      setState(() {
+                                        controller.text = val.label;
+                                      });
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                          );
                         }
+                        options = [
+                          'Cargo Utama (1,000 TON)',
+                          'SESUAI_SURAT_JALAN',
+                        ];
                       }
                       final selectedValue = options.contains(controller.text)
                           ? controller.text
@@ -903,7 +951,8 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                     }
 
                     // Master Data Dropdown: Berth (Dermaga Pelindo)
-                    if (fieldKey == 'dermaga_pelindo' || fieldKey == 'berth_id') {
+                    if (fieldKey == 'dermaga_pelindo' ||
+                        fieldKey == 'berth_id') {
                       final berthsAsync = ref.watch(masterBerthsProvider);
                       final berths = berthsAsync.value ?? [];
                       final isBerthsLoading = berthsAsync.isLoading;
@@ -911,24 +960,37 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
 
                       if (isBerthsEmpty) {
                         return Padding(
-                          key: ValueKey('field_container_${entry.id}_$fieldKey'),
+                          key: ValueKey(
+                            'field_container_${entry.id}_$fieldKey',
+                          ),
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFEF2F2),
                               borderRadius: AppRadius.borderSm,
-                              border: Border.all(color: const Color(0xFFFCA5A5)),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
+                              ),
                             ),
                             child: const Text(
                               'Data master dermaga belum tersedia di cache offline. Harap sinkronisasi master data terlebih dahulu.',
-                              style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12),
+                              style: TextStyle(
+                                color: Color(0xFFB91C1C),
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         );
                       }
 
-                      final selectedBerth = berths.where((b) => b.id == controller.text || b.name == controller.text).firstOrNull;
+                      final selectedBerth = berths
+                          .where(
+                            (b) =>
+                                b.id == controller.text ||
+                                b.name == controller.text,
+                          )
+                          .firstOrNull;
                       final selectedValue = selectedBerth?.id;
 
                       return Padding(
@@ -946,29 +1008,47 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: AppRadius.borderMd,
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                border: Border.all(
+                                  color: const Color(0xFFCBD5E1),
+                                ),
                               ),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
-                                  key: ValueKey('dropdown_${entry.id}_$fieldKey'),
+                                  key: ValueKey(
+                                    'dropdown_${entry.id}_$fieldKey',
+                                  ),
                                   isExpanded: true,
                                   hint: Text('Pilih ${f.label}'),
                                   value: selectedValue,
-                                  items: berths.map((b) => DropdownMenuItem<String>(
-                                    value: b.id,
-                                    child: Text(b.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                                  )).toList(),
-                                  onChanged: isSubmitting ? null : (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        controller.text = val;
-                                      });
-                                    }
-                                  },
+                                  items: berths
+                                      .map(
+                                        (b) => DropdownMenuItem<String>(
+                                          value: b.id,
+                                          child: Text(
+                                            b.name,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: isSubmitting
+                                      ? null
+                                      : (val) {
+                                          if (val != null) {
+                                            setState(() {
+                                              controller.text = val;
+                                            });
+                                          }
+                                        },
                                 ),
                               ),
                             ),
@@ -978,32 +1058,49 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                     }
 
                     // Master Data Dropdown: Storage Location (Lokasi Storage)
-                    if (fieldKey == 'lokasi_storage' || fieldKey == 'storage_location_id') {
-                      final storagesAsync = ref.watch(masterStorageLocationsProvider);
+                    if (fieldKey == 'lokasi_storage' ||
+                        fieldKey == 'storage_location_id') {
+                      final storagesAsync = ref.watch(
+                        masterStorageLocationsProvider,
+                      );
                       final storages = storagesAsync.value ?? [];
                       final isStoragesLoading = storagesAsync.isLoading;
-                      final isStoragesEmpty = storages.isEmpty && !isStoragesLoading;
+                      final isStoragesEmpty =
+                          storages.isEmpty && !isStoragesLoading;
 
                       if (isStoragesEmpty) {
                         return Padding(
-                          key: ValueKey('field_container_${entry.id}_$fieldKey'),
+                          key: ValueKey(
+                            'field_container_${entry.id}_$fieldKey',
+                          ),
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFEF2F2),
                               borderRadius: AppRadius.borderSm,
-                              border: Border.all(color: const Color(0xFFFCA5A5)),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
+                              ),
                             ),
                             child: const Text(
                               'Data master lokasi storage belum tersedia di cache offline. Harap sinkronisasi master data terlebih dahulu.',
-                              style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12),
+                              style: TextStyle(
+                                color: Color(0xFFB91C1C),
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         );
                       }
 
-                      final selectedStorage = storages.where((s) => s.id == controller.text || s.name == controller.text).firstOrNull;
+                      final selectedStorage = storages
+                          .where(
+                            (s) =>
+                                s.id == controller.text ||
+                                s.name == controller.text,
+                          )
+                          .firstOrNull;
                       final selectedValue = selectedStorage?.id;
 
                       return Padding(
@@ -1021,29 +1118,47 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: AppRadius.borderMd,
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                border: Border.all(
+                                  color: const Color(0xFFCBD5E1),
+                                ),
                               ),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
-                                  key: ValueKey('dropdown_${entry.id}_$fieldKey'),
+                                  key: ValueKey(
+                                    'dropdown_${entry.id}_$fieldKey',
+                                  ),
                                   isExpanded: true,
                                   hint: Text('Pilih ${f.label}'),
                                   value: selectedValue,
-                                  items: storages.map((s) => DropdownMenuItem<String>(
-                                    value: s.id,
-                                    child: Text(s.name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                                  )).toList(),
-                                  onChanged: isSubmitting ? null : (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        controller.text = val;
-                                      });
-                                    }
-                                  },
+                                  items: storages
+                                      .map(
+                                        (s) => DropdownMenuItem<String>(
+                                          value: s.id,
+                                          child: Text(
+                                            s.name,
+                                            style: const TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                  onChanged: isSubmitting
+                                      ? null
+                                      : (val) {
+                                          if (val != null) {
+                                            setState(() {
+                                              controller.text = val;
+                                            });
+                                          }
+                                        },
                                 ),
                               ),
                             ),
@@ -1057,28 +1172,42 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                       final driversAsync = ref.watch(masterDriversProvider);
                       final drivers = driversAsync.value ?? [];
                       final isDriversLoading = driversAsync.isLoading;
-                      final isDriversEmpty = drivers.isEmpty && !isDriversLoading;
+                      final isDriversEmpty =
+                          drivers.isEmpty && !isDriversLoading;
 
                       if (isDriversEmpty) {
                         return Padding(
-                          key: ValueKey('field_container_${entry.id}_$fieldKey'),
+                          key: ValueKey(
+                            'field_container_${entry.id}_$fieldKey',
+                          ),
                           padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFEF2F2),
                               borderRadius: AppRadius.borderSm,
-                              border: Border.all(color: const Color(0xFFFCA5A5)),
+                              border: Border.all(
+                                color: const Color(0xFFFCA5A5),
+                              ),
                             ),
                             child: const Text(
                               'Data master driver belum tersedia di cache offline. Harap sinkronisasi master data terlebih dahulu.',
-                              style: TextStyle(color: Color(0xFFB91C1C), fontSize: 12),
+                              style: TextStyle(
+                                color: Color(0xFFB91C1C),
+                                fontSize: 12,
+                              ),
                             ),
                           ),
                         );
                       }
 
-                      final selectedDriver = drivers.where((d) => d.id == controller.text || d.name == controller.text).firstOrNull;
+                      final selectedDriver = drivers
+                          .where(
+                            (d) =>
+                                d.id == controller.text ||
+                                d.name == controller.text,
+                          )
+                          .firstOrNull;
                       final selectedValue = selectedDriver?.id;
 
                       return Padding(
@@ -1096,32 +1225,48 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                             ),
                             const SizedBox(height: 4),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: AppRadius.borderMd,
-                                border: Border.all(color: const Color(0xFFCBD5E1)),
+                                border: Border.all(
+                                  color: const Color(0xFFCBD5E1),
+                                ),
                               ),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
-                                  key: ValueKey('dropdown_${entry.id}_$fieldKey'),
+                                  key: ValueKey(
+                                    'dropdown_${entry.id}_$fieldKey',
+                                  ),
                                   isExpanded: true,
                                   hint: Text('Pilih ${f.label}'),
                                   value: selectedValue,
                                   items: drivers.map((d) {
-                                    final licenseInfo = d.licenseNumber != null ? ' (${d.licenseNumber})' : '';
+                                    final licenseInfo = d.licenseNumber != null
+                                        ? ' (${d.licenseNumber})'
+                                        : '';
                                     return DropdownMenuItem<String>(
                                       value: d.id,
-                                      child: Text('${d.name}$licenseInfo', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                                      child: Text(
+                                        '${d.name}$licenseInfo',
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
                                     );
                                   }).toList(),
-                                  onChanged: isSubmitting ? null : (val) {
-                                    if (val != null) {
-                                      setState(() {
-                                        controller.text = val;
-                                      });
-                                    }
-                                  },
+                                  onChanged: isSubmitting
+                                      ? null
+                                      : (val) {
+                                          if (val != null) {
+                                            setState(() {
+                                              controller.text = val;
+                                            });
+                                          }
+                                        },
                                 ),
                               ),
                             ),
@@ -1284,7 +1429,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                                                       shape: BoxShape.circle,
                                                     ),
                                                     child: const Icon(
-                                                      Icons.refresh_rounded,
+                                                      AppIcons.refresh,
                                                       size: 15,
                                                       color: Colors.white,
                                                     ),
@@ -1318,8 +1463,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                                                       shape: BoxShape.circle,
                                                     ),
                                                     child: const Icon(
-                                                      Icons
-                                                          .delete_outline_rounded,
+                                                      AppIcons.delete,
                                                       size: 15,
                                                       color: Colors.white,
                                                     ),
@@ -1349,7 +1493,7 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   Icon(
-                                                    Icons.check_circle_rounded,
+                                                    AppIcons.success,
                                                     size: 12,
                                                     color: Colors.white,
                                                   ),
@@ -1384,8 +1528,8 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
                                               shape: BoxShape.circle,
                                             ),
                                             child: const Icon(
-                                              Icons.camera_alt_outlined,
-                                              size: 24,
+                                              AppIcons.camera,
+                                              size: AppIconSize.action,
                                               color: Color(0xFF06283A),
                                             ),
                                           ),
@@ -1447,9 +1591,9 @@ class _ActivityReportScreenState extends ConsumerState<ActivityReportScreen> {
       color: const Color(0xFF1E293B),
       child: const Center(
         child: Icon(
-          Icons.broken_image_rounded,
+          AppIcons.brokenImage,
           color: Colors.white54,
-          size: 28,
+          size: AppIconSize.xl,
         ),
       ),
     );

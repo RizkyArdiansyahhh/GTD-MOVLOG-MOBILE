@@ -1,20 +1,38 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/constants/error_constants.dart';
+import '../../../../core/network/api_exception.dart';
+import '../../../../core/sync/sync_providers.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_empty_state.dart';
 import '../../../../shared/widgets/gtd_error_state.dart';
 import '../../../../shared/widgets/gtd_loading.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../domain/entities/assignment.dart';
 import '../providers/assignment_providers.dart';
 import '../widgets/assignment_card.dart';
 
+/// Mode tampilan daftar tugas: hanya tugas aktif atau riwayat tugas selesai.
+enum AssignmentListMode { active, history }
+
 /// Operational Assignment List / "Daftar Shipment" Screen.
 class AssignmentListScreen extends ConsumerStatefulWidget {
-  const AssignmentListScreen({super.key});
+  const AssignmentListScreen({
+    super.key,
+    this.mode = AssignmentListMode.active,
+  });
+
+  final AssignmentListMode mode;
 
   @override
   ConsumerState<AssignmentListScreen> createState() =>
@@ -24,7 +42,7 @@ class AssignmentListScreen extends ConsumerStatefulWidget {
 class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
   final _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedFilter = 'Semua'; // 'Semua', 'Aktif', 'Selesai'
+  final Set<String> _exportingIds = {};
 
   @override
   void dispose() {
@@ -32,29 +50,86 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
     super.dispose();
   }
 
+  Future<void> _exportAssignmentPdf(Assignment assignment) async {
+    if (_exportingIds.contains(assignment.id)) return;
+    setState(() => _exportingIds.add(assignment.id));
+
+    try {
+      final bytes = await ref
+          .read(apiClientProvider)
+          .downloadBytes('/api/v1/sessions/${assignment.id}/pic-report/export');
+      if (bytes.isEmpty) {
+        throw const ApiException(message: 'File PDF kosong dari server.');
+      }
+
+      Directory targetDir;
+      if (Platform.isIOS) {
+        targetDir = await getApplicationDocumentsDirectory();
+      } else {
+        targetDir =
+            await getDownloadsDirectory() ??
+            await getApplicationDocumentsDirectory();
+      }
+      if (!await targetDir.exists()) {
+        await targetDir.create(recursive: true);
+      }
+
+      final safeNo = assignment.assignmentNumber.replaceAll(
+        RegExp(r'[^A-Za-z0-9_-]'),
+        '_',
+      );
+      final file = File('${targetDir.path}/Laporan_PIC_$safeNo.pdf');
+      await file.writeAsBytes(bytes, flush: true);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Laporan PDF tersimpan: ${file.uri.pathSegments.last}'),
+          backgroundColor: AppColors.statusSuccess,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      await OpenFilex.open(file.path);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.statusError,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ErrorConstants.resolveError(e).message),
+          backgroundColor: AppColors.statusError,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _exportingIds.remove(assignment.id));
+      }
+    }
+  }
+
   void _navigateToDetail(BuildContext context, Assignment assignment) {
     context.push('/assignments/${assignment.id}');
   }
 
   bool _isCompleted(Assignment assignment) {
-    final st = assignment.status.toLowerCase().replaceAll('-', '_');
-    return st == 'completed' || st == 'selesai' || st == 'delivered';
+    final userId = ref.read(currentUserProvider)?.id;
+    return assignment.isCompletedForUser(userId);
   }
 
   List<Assignment> _filterAssignments(List<Assignment> assignments) {
+    final isHistory = widget.mode == AssignmentListMode.history;
     return assignments.where((assignment) {
-      // 1. Filter by status chip
-      if (_selectedFilter == 'Aktif') {
-        final st = assignment.status.toLowerCase();
-        if (st == 'completed' || st == 'selesai' || st == 'delivered') {
-          return false;
-        }
-      } else if (_selectedFilter == 'Selesai') {
-        final st = assignment.status.toLowerCase();
-        if (st != 'completed' && st != 'selesai' && st != 'delivered') {
-          return false;
-        }
-      }
+      final completed = _isCompleted(assignment);
+      if (isHistory && !completed) return false;
+      if (!isHistory && completed) return false;
 
       // 2. Filter by search query
       if (_searchQuery.isNotEmpty) {
@@ -85,63 +160,62 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
     final assignmentsAsync = ref.watch(assignmentListProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.primary,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Daftar Shipment',
-              style: AppTypography.headlineMedium.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 18,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Pantau & laporkan penugasan operasional',
-              style: AppTypography.labelSmall.copyWith(
-                color: Colors.white.withValues(alpha: 0.8),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
+        centerTitle: true,
+        title: Text(
+          widget.mode == AssignmentListMode.history
+              ? 'Riwayat Tugas'
+              : 'Tugas Aktif',
+          style: AppTypography.headlineMedium.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
+          ),
         ),
         actions: [
           assignmentsAsync.maybeWhen(
-            data: (list) => Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    '${list.length} Shipment',
-                    style: AppTypography.labelSmall.copyWith(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+            data: (list) {
+              final isHistory = widget.mode == AssignmentListMode.history;
+              final count = list
+                  .where((a) => isHistory ? _isCompleted(a) : !_isCompleted(a))
+                  .length;
+              return Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F4F6),
+                      borderRadius: AppRadius.borderPill,
+                    ),
+                    child: Text(
+                      isHistory ? '$count Selesai' : '$count Aktif',
+                      style: AppTypography.labelSmall.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
             orElse: () => const SizedBox.shrink(),
           ),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            icon: const GtdIcon(
+              AppIcons.refresh,
+              size: 20,
+              color: AppColors.textPrimary,
+            ),
             tooltip: 'Refresh Assignments',
             onPressed: () => ref.invalidate(assignmentListProvider),
           ),
@@ -153,58 +227,52 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
           onRefresh: () async => ref.invalidate(assignmentListProvider),
           child: assignmentsAsync.when(
             data: (assignments) {
-              if (assignments.isEmpty) {
+              final isHistory = widget.mode == AssignmentListMode.history;
+              final modeScoped = assignments
+                  .where((a) => isHistory ? _isCompleted(a) : !_isCompleted(a))
+                  .toList();
+              if (modeScoped.isEmpty) {
                 return SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: AppSpacing.paddingLg,
-                  child: GtdEmptyState(
-                    title: 'Tidak Ada Tugas',
-                    description:
-                        'Belum ada assignment operasional yang perlu dikerjakan.',
-                    actionLabel: 'Refresh Data',
-                    onAction: () => ref.invalidate(assignmentListProvider),
+                  child: SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.62,
+                    child: Center(
+                      child: GtdEmptyState(
+                        title: isHistory
+                            ? 'Belum Ada Riwayat'
+                            : 'Tidak Ada Tugas Aktif',
+                        description: isHistory
+                            ? 'Tugas pengiriman yang sudah selesai akan muncul di sini.'
+                            : 'Semua tugas Anda saat ini sudah selesai. Tarik ke bawah untuk memperbarui daftar.',
+                      ),
+                    ),
                   ),
                 );
               }
 
               final filtered = _filterAssignments(assignments);
-              final activeList = filtered
-                  .where((a) => !_isCompleted(a))
-                  .toList();
-              final completedList = filtered
-                  .where((a) => _isCompleted(a))
-                  .toList();
-              final showDivider =
-                  activeList.isNotEmpty && completedList.isNotEmpty;
-              final totalItemCount =
-                  activeList.length +
-                  completedList.length +
-                  (showDivider ? 1 : 0);
+              final totalItemCount = filtered.length;
 
               return Column(
                 children: [
-                  // Search & Quick Filter Section
-                  Container(
-                    color: AppColors.surface,
+                  // Search & Quick Filter Bar on clean white background
+                  Padding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
-                      AppSpacing.sm,
+                      4,
                       AppSpacing.md,
-                      AppSpacing.sm,
+                      12,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Search bar
+                        // Soft rounded Search Bar
                         Container(
-                          height: 42,
+                          height: 44,
                           decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppColors.border,
-                              width: 1.0,
-                            ),
+                            color: const Color(0xFFF5F6F8),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: TextField(
                             controller: _searchController,
@@ -214,25 +282,26 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
                               });
                             },
                             style: AppTypography.bodyMedium.copyWith(
-                              fontSize: 13.5,
+                              fontSize: 12,
                               color: AppColors.textPrimary,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Cari nomor shipment...',
+                              filled: false,
+                              hintText: 'Cari nomor shipment, kargo, tujuan...',
                               hintStyle: AppTypography.bodyMedium.copyWith(
-                                fontSize: 13,
-                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                                color: AppColors.textMuted,
                               ),
                               prefixIcon: const Icon(
-                                Icons.search_rounded,
-                                size: 20,
+                                AppIcons.search,
+                                size: 18,
                                 color: AppColors.textSecondary,
                               ),
                               suffixIcon: _searchQuery.isNotEmpty
                                   ? IconButton(
                                       icon: const Icon(
-                                        Icons.clear_rounded,
-                                        size: 18,
+                                        AppIcons.close,
+                                        size: 16,
                                         color: AppColors.textSecondary,
                                       ),
                                       onPressed: () {
@@ -244,29 +313,18 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
                                     )
                                   : null,
                               border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
                               contentPadding: const EdgeInsets.symmetric(
-                                vertical: 10,
+                                vertical: 12,
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-
-                        // Filter Chips
-                        Row(
-                          children: [
-                            _buildFilterChip('Semua'),
-                            const SizedBox(width: 8),
-                            _buildFilterChip('Aktif'),
-                            const SizedBox(width: 8),
-                            _buildFilterChip('Selesai'),
-                          ],
-                        ),
+                        const SizedBox(height: 4),
                       ],
                     ),
                   ),
-
-                  const Divider(height: 1, color: AppColors.border),
 
                   // Filtered List or Filter Empty State
                   Expanded(
@@ -279,35 +337,28 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const SizedBox(height: 32),
-                                  Container(
-                                    width: 54,
-                                    height: 54,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.background,
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    child: const Icon(
-                                      Icons.search_off_rounded,
-                                      size: 28,
-                                      color: AppColors.textSecondary,
-                                    ),
+                                  const GtdIconBadge(
+                                    icon: AppIcons.searchOff,
+                                    color: AppColors.textSecondary,
+                                    backgroundColor: Color(0xFFF5F6F8),
+                                    size: 52,
+                                    iconSize: 24,
+                                    borderRadius: 16,
                                   ),
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 14),
                                   Text(
                                     'Shipment Tidak Ditemukan',
-                                    style: AppTypography.headlineMedium
-                                        .copyWith(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                        ),
+                                    style: AppTypography.titleMedium.copyWith(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Tidak ada shipment yang sesuai dengan filter atau kata kunci.',
                                     textAlign: TextAlign.center,
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      fontSize: 12.5,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      fontSize: 12,
                                       color: AppColors.textSecondary,
                                     ),
                                   ),
@@ -317,77 +368,27 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
                           )
                         : ListView.builder(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(AppSpacing.md),
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              0,
+                              AppSpacing.md,
+                              AppSpacing.md,
+                            ),
                             itemCount: totalItemCount,
                             itemBuilder: (context, index) {
-                              if (index < activeList.length) {
-                                final assignment = activeList[index];
-                                return Padding(
-                                  padding: const EdgeInsets.only(
-                                    bottom: AppSpacing.sm,
-                                  ),
-                                  child: AssignmentCard(
-                                    assignment: assignment,
-                                    onTap: () =>
-                                        _navigateToDetail(context, assignment),
-                                  ),
-                                );
-                              }
-
-                              if (showDivider && index == activeList.length) {
-                                return Padding(
-                                  key: const ValueKey(
-                                    'completed_section_divider',
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: AppSpacing.sm,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      const Expanded(
-                                        child: Divider(
-                                          color: AppColors.border,
-                                          thickness: 1,
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        child: Text(
-                                          'Selesai',
-                                          style: AppTypography.labelSmall
-                                              .copyWith(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                        ),
-                                      ),
-                                      const Expanded(
-                                        child: Divider(
-                                          color: AppColors.border,
-                                          thickness: 1,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }
-
-                              final completedIndex =
-                                  index -
-                                  activeList.length -
-                                  (showDivider ? 1 : 0);
-                              final assignment = completedList[completedIndex];
+                              final assignment = filtered[index];
                               return Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: AppSpacing.sm,
-                                ),
+                                padding: const EdgeInsets.only(bottom: 12),
                                 child: AssignmentCard(
                                   assignment: assignment,
                                   onTap: () =>
                                       _navigateToDetail(context, assignment),
+                                  onExportPdf: isHistory
+                                      ? () => _exportAssignmentPdf(assignment)
+                                      : null,
+                                  isExporting: _exportingIds.contains(
+                                    assignment.id,
+                                  ),
                                 ),
                               );
                             },
@@ -405,43 +406,11 @@ class _AssignmentListScreenState extends ConsumerState<AssignmentListScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: AppSpacing.paddingLg,
               child: GtdErrorState(
-                title: 'Gagal Memuat Assignment',
-                message: err.toString(),
+                title: ErrorConstants.resolveError(err).title,
+                message: ErrorConstants.resolveError(err).message,
                 onRetry: () => ref.invalidate(assignmentListProvider),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String label) {
-    final isSelected = _selectedFilter == label;
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedFilter = label;
-        });
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.background,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.labelSmall.copyWith(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? AppColors.surface : AppColors.textSecondary,
           ),
         ),
       ),

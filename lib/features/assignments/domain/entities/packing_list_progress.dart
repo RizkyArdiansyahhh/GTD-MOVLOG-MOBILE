@@ -11,6 +11,7 @@ class PackingListProgress {
     required this.items,
     required this.movements,
     required this.warnings,
+    this.movementManifests = const {},
   });
 
   final String sessionId;
@@ -24,7 +25,37 @@ class PackingListProgress {
   final List<MovementProgressItem> movements;
   final List<ProgressWarning> warnings;
 
+  /// Lightweight per-armada manifest inherited from paired previous step
+  /// (Step 1 Tongkang -> Step 2, Step 3 Truck -> Step 4):
+  /// movementId -> (packingListItemId -> MovementManifestItem)
+  final Map<String, Map<String, MovementManifestItem>> movementManifests;
+
+  Map<String, MovementManifestItem>? manifestForMovement(String movementId) {
+    final map = movementManifests[movementId];
+    return (map != null && map.isNotEmpty) ? map : null;
+  }
+
   factory PackingListProgress.fromMap(Map<String, dynamic> map) {
+    final rawManifests = map['movement_manifests'];
+    final parsedManifests = <String, Map<String, MovementManifestItem>>{};
+    if (rawManifests is Map) {
+      rawManifests.forEach((movKey, itemMapVal) {
+        if (itemMapVal is Map) {
+          final inner = <String, MovementManifestItem>{};
+          itemMapVal.forEach((itemKey, entryVal) {
+            if (entryVal is Map) {
+              inner[itemKey.toString()] = MovementManifestItem.fromMap(
+                Map<String, dynamic>.from(entryVal),
+              );
+            }
+          });
+          if (inner.isNotEmpty) {
+            parsedManifests[movKey.toString()] = inner;
+          }
+        }
+      });
+    }
+
     return PackingListProgress(
       sessionId: map['session_id']?.toString() ?? '',
       checkpointId: map['checkpoint_id']?.toString() ?? '',
@@ -52,6 +83,7 @@ class PackingListProgress {
           .whereType<Map>()
           .map((e) => ProgressWarning.fromMap(Map<String, dynamic>.from(e)))
           .toList(),
+      movementManifests: parsedManifests,
     );
   }
 
@@ -159,6 +191,28 @@ class PackingListProgress {
       items: mergedItems,
       movements: movements,
       warnings: warnings,
+      movementManifests: movementManifests,
+    );
+  }
+}
+
+class MovementManifestItem {
+  const MovementManifestItem({
+    required this.loadedQuantity,
+    required this.dischargedQuantity,
+    required this.remainingQuantity,
+  });
+
+  final double loadedQuantity;
+  final double dischargedQuantity;
+  final double remainingQuantity;
+
+  factory MovementManifestItem.fromMap(Map<String, dynamic> map) {
+    return MovementManifestItem(
+      loadedQuantity: (map['loaded_quantity'] as num?)?.toDouble() ?? 0.0,
+      dischargedQuantity:
+          (map['discharged_quantity'] as num?)?.toDouble() ?? 0.0,
+      remainingQuantity: (map['remaining_quantity'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -206,29 +260,35 @@ class PackingListProgressItem {
     required this.id,
     required this.lineNo,
     required this.itemName,
+    this.marksNumber,
     required this.measureType,
     required this.unit,
     required this.isActive,
     required this.totalQuantity,
     required this.doneQuantity,
+    this.inProgressQuantity = 0.0,
     required this.remainingQuantity,
+    double? availableQuantity,
     required this.percentage,
     required this.isOver100,
     required this.isWithinTolerance,
     required this.statusBadge,
     required this.exceedsPreviousStep,
     this.previousStepDone,
-  });
+  }) : availableQuantity = availableQuantity ?? remainingQuantity;
 
   final String id;
   final int lineNo;
   final String itemName;
+  final String? marksNumber;
   final String measureType;
   final String unit;
   final bool isActive;
   final double totalQuantity;
   final double doneQuantity;
+  final double inProgressQuantity;
   final double remainingQuantity;
+  final double availableQuantity;
   final double percentage;
   final bool isOver100;
   final bool isWithinTolerance;
@@ -236,17 +296,30 @@ class PackingListProgressItem {
   final bool exceedsPreviousStep;
   final double? previousStepDone;
 
+  bool get hasMarksNumber =>
+      marksNumber != null && marksNumber!.trim().isNotEmpty;
+
+  String get displayTitle => hasMarksNumber ? marksNumber!.trim() : itemName;
+
+  String? get displaySubtitle =>
+      hasMarksNumber && itemName.trim().isNotEmpty ? itemName.trim() : null;
+
   factory PackingListProgressItem.fromMap(Map<String, dynamic> map) {
+    final rawMarks = map['marks_number']?.toString().trim();
     return PackingListProgressItem(
       id: map['id']?.toString() ?? '',
       lineNo: (map['line_no'] as num?)?.toInt() ?? 1,
       itemName: map['item_name']?.toString() ?? '',
+      marksNumber: (rawMarks != null && rawMarks.isNotEmpty) ? rawMarks : null,
       measureType: map['measure_type']?.toString() ?? 'COUNT',
       unit: map['unit']?.toString() ?? 'UNIT',
       isActive: map['is_active'] != false,
       totalQuantity: (map['total_quantity'] as num?)?.toDouble() ?? 0.0,
       doneQuantity: (map['done_quantity'] as num?)?.toDouble() ?? 0.0,
+      inProgressQuantity:
+          (map['in_progress_quantity'] as num?)?.toDouble() ?? 0.0,
       remainingQuantity: (map['remaining_quantity'] as num?)?.toDouble() ?? 0.0,
+      availableQuantity: (map['available_quantity'] as num?)?.toDouble(),
       percentage: (map['percentage'] as num?)?.toDouble() ?? 0.0,
       isOver100: map['is_over_100'] == true,
       isWithinTolerance: map['is_within_tolerance'] == true,
@@ -268,12 +341,17 @@ class PackingListProgressItem {
       id: id,
       lineNo: lineNo,
       itemName: itemName,
+      marksNumber: marksNumber,
       measureType: measureType,
       unit: unit,
       isActive: isActive,
       totalQuantity: totalQuantity,
       doneQuantity: doneQuantity ?? this.doneQuantity,
+      inProgressQuantity: inProgressQuantity,
       remainingQuantity: remainingQuantity ?? this.remainingQuantity,
+      availableQuantity: remainingQuantity != null
+          ? (remainingQuantity - inProgressQuantity).clamp(0.0, double.infinity)
+          : availableQuantity,
       percentage: percentage ?? this.percentage,
       isOver100: isOver100 ?? this.isOver100,
       isWithinTolerance: isWithinTolerance ?? this.isWithinTolerance,
@@ -363,6 +441,58 @@ class ProgressWarning {
   }
 }
 
+class AllocationSummaryItem {
+  const AllocationSummaryItem({
+    required this.id,
+    required this.lineNo,
+    required this.itemName,
+    this.marksNumber,
+    required this.totalQuantity,
+    required this.unit,
+    required this.measureType,
+    this.step2Discharged = 0.0,
+    this.step3Loaded = 0.0,
+    double? remainingToLoad,
+  }) : remainingToLoad = remainingToLoad ?? totalQuantity;
+
+  final String id;
+  final int lineNo;
+  final String itemName;
+  final String? marksNumber;
+  final double totalQuantity;
+  final String unit;
+  final String measureType;
+  final double step2Discharged;
+  final double step3Loaded;
+  final double remainingToLoad;
+
+  bool get hasMarksNumber =>
+      marksNumber != null && marksNumber!.trim().isNotEmpty;
+
+  String get displayTitle => hasMarksNumber ? marksNumber!.trim() : itemName;
+
+  String? get displaySubtitle =>
+      hasMarksNumber && itemName.trim().isNotEmpty ? itemName.trim() : null;
+
+  factory AllocationSummaryItem.fromMap(Map<String, dynamic> map) {
+    final total = (map['total_quantity'] as num?)?.toDouble() ?? 0.0;
+    final rawMarks = map['marks_number']?.toString().trim();
+    return AllocationSummaryItem(
+      id: map['id']?.toString() ?? '',
+      lineNo: (map['line_no'] as num?)?.toInt() ?? 1,
+      itemName: map['item_name']?.toString() ?? '',
+      marksNumber: (rawMarks != null && rawMarks.isNotEmpty) ? rawMarks : null,
+      totalQuantity: total,
+      unit: map['unit']?.toString() ?? 'UNIT',
+      measureType: map['measure_type']?.toString() ?? 'COUNT',
+      step2Discharged: (map['step2_discharged'] as num?)?.toDouble() ?? 0.0,
+      step3Loaded: (map['step3_loaded'] as num?)?.toDouble() ?? 0.0,
+      remainingToLoad:
+          (map['remaining_to_load'] as num?)?.toDouble() ?? total,
+    );
+  }
+}
+
 class AllocationSummary {
   const AllocationSummary({
     required this.sessionId,
@@ -372,6 +502,9 @@ class AllocationSummary {
     required this.totalPackingList,
     required this.allocatedQuantity,
     required this.remainingUnallocated,
+    this.checkpointSequence = 1,
+    this.totalRemainingToLoad,
+    this.items = const [],
   });
 
   final String sessionId;
@@ -381,8 +514,12 @@ class AllocationSummary {
   final double totalPackingList;
   final double allocatedQuantity;
   final double remainingUnallocated;
+  final int checkpointSequence;
+  final double? totalRemainingToLoad;
+  final List<AllocationSummaryItem> items;
 
   factory AllocationSummary.fromMap(Map<String, dynamic> map) {
+    final rawItems = map['items'] is List ? (map['items'] as List) : const [];
     return AllocationSummary(
       sessionId: map['session_id']?.toString() ?? '',
       cargoType: map['cargo_type']?.toString() ?? 'COUNT',
@@ -392,6 +529,13 @@ class AllocationSummary {
       allocatedQuantity: (map['allocated_quantity'] as num?)?.toDouble() ?? 0.0,
       remainingUnallocated:
           (map['remaining_unallocated'] as num?)?.toDouble() ?? 0.0,
+      checkpointSequence: (map['checkpoint_sequence'] as num?)?.toInt() ?? 1,
+      totalRemainingToLoad:
+          (map['total_remaining_to_load'] as num?)?.toDouble(),
+      items: rawItems
+          .whereType<Map>()
+          .map((e) => AllocationSummaryItem.fromMap(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 }

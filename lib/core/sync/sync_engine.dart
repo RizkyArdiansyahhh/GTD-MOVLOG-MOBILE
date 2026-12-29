@@ -11,15 +11,19 @@ class SyncEngine {
     required OutboxProcessor outboxProcessor,
     required AppDatabase db,
     required ApiClient apiClient,
+    this.enabled = true,
   }) : _outboxProcessor = outboxProcessor,
        _db = db,
        _apiClient = apiClient {
-    _initPendingCount();
+    if (enabled) {
+      _initPendingCount();
+    }
   }
 
   final OutboxProcessor _outboxProcessor;
   final AppDatabase _db;
   final ApiClient _apiClient;
+  final bool enabled;
 
   final _stateController = StreamController<SyncState>.broadcast();
   SyncState _currentState = const SyncState();
@@ -53,6 +57,9 @@ class SyncEngine {
 
   /// Manually triggers an outbox processing cycle.
   Future<SyncResult> syncNow() async {
+    if (!enabled) {
+      return const SyncResult(success: true);
+    }
     if (_currentState.status == SyncStatus.paused) {
       return const SyncResult(
         success: false,
@@ -115,6 +122,9 @@ class SyncEngine {
 
   /// Resumes synchronization and immediately processes pending operations.
   Future<SyncResult> resume() async {
+    if (!enabled) {
+      return const SyncResult(success: true);
+    }
     _emit(_currentState.copyWith(status: SyncStatus.idle));
     return syncNow();
   }

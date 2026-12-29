@@ -17,6 +17,7 @@ class AssignmentActivity {
     this.isPendingCompletion = false,
     this.templateSnapshotJson,
     this.assignedPicUserIds,
+    this.assignedPicNames,
   });
 
   final String id;
@@ -32,6 +33,7 @@ class AssignmentActivity {
   final bool isPendingCompletion;
   final String? templateSnapshotJson;
   final List<String>? assignedPicUserIds;
+  final Map<String, String>? assignedPicNames;
 
   /// Returns whether [userId] is assigned as PIC for this stage.
   /// When [assignedPicUserIds] is null (e.g. legacy mock fixtures), returns true.

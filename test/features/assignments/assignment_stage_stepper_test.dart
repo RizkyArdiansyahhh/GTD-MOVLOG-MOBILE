@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gtd_mobile_app/core/theme/app_colors.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment_activity.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/widgets/assignment_stage_stepper.dart';
 
@@ -80,10 +81,10 @@ void main() {
         expect(find.text('POD'), findsOneWidget);
 
         // 2. Check 4 semantic icons exist
-        expect(find.byIcon(Icons.directions_boat_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.anchor_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.local_shipping_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.location_on_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.ship), findsOneWidget);
+        expect(find.byIcon(AppIcons.barge), findsOneWidget);
+        expect(find.byIcon(AppIcons.truck), findsOneWidget);
+        expect(find.byIcon(AppIcons.location), findsOneWidget);
 
         // 3. Check circle states by key
         // Stage 1 is completed -> findsOneWidget

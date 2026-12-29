@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_typography.dart';
 import 'gtd_button.dart';
@@ -31,21 +32,31 @@ class GtdErrorState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            icon ??
-                const Icon(
-                  Icons.error_outline_rounded,
-                  size: 64,
-                  color: AppColors.statusError,
-                ),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.statusErrorSoft,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.center,
+              child:
+                  icon ??
+                  const Icon(
+                    AppIcons.error,
+                    size: AppIconSize.xl,
+                    color: AppColors.statusError,
+                  ),
+            ),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.headlineMedium.copyWith(
+              style: AppTypography.titleLarge.copyWith(
                 color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
+            const SizedBox(height: AppSpacing.xs2),
             Text(
               message,
               textAlign: TextAlign.center,
@@ -58,8 +69,9 @@ class GtdErrorState extends StatelessWidget {
               GtdButton(
                 label: retryLabel,
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded, size: 18),
+                icon: const Icon(AppIcons.refresh, size: AppIconSize.action),
                 width: 200,
+                height: 44,
               ),
             ],
           ],

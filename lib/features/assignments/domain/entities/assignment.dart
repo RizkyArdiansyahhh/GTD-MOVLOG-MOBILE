@@ -33,4 +33,25 @@ class Assignment {
   final String? syncedAt;
   final String? origin;
   final String? destination;
+
+  /// Returns true if the overall session is completed/delivered, OR if [userId]
+  /// is assigned as PIC to specific stages and has completed all of them.
+  bool isCompletedForUser(String? userId) {
+    final st = status.toLowerCase().replaceAll('-', '_');
+    if (st == 'delivered' || st == 'completed' || st == 'selesai') {
+      return true;
+    }
+    if (userId != null && userId.isNotEmpty && activities.isNotEmpty) {
+      final hasPicInfo = activities.any((a) => a.assignedPicUserIds != null);
+      if (hasPicInfo) {
+        final myStages =
+            activities.where((a) => a.isUserAssignedPic(userId)).toList();
+        if (myStages.isNotEmpty &&
+            myStages.every((a) => a.status.toLowerCase() == 'completed')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 }

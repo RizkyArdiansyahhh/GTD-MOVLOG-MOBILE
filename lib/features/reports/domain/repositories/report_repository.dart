@@ -1,5 +1,7 @@
 import '../entities/activity_report.dart';
 import '../entities/discharge_progress_log_entity.dart';
+import '../entities/discharge_session_entity.dart';
+import '../entities/pbm_trip_entity.dart';
 import '../entities/packing_list_item.dart';
 
 /// Abstract domain repository contract for Activity Reports.
@@ -36,6 +38,7 @@ abstract class ReportRepository {
     double? latitude,
     double? longitude,
     String? actionKey,
+    bool isDraft = false,
   });
 
   /// Atomically persists photo slot metadata and enqueues UPLOAD_PHOTO outbox.
@@ -92,6 +95,8 @@ abstract class ReportRepository {
     DateTime? eventAt,
     String? notes,
     String? clientEventId,
+    String? packingListItemId,
+    String? unit,
   });
 
   /// Reactive stream of discharge progress logs for a specific movement.
@@ -108,5 +113,108 @@ abstract class ReportRepository {
   Future<List<PackingListItem>> getPackingListItems(
     String sessionId,
   );
+
+  // ── Per-Session Discharge Reports (Tongkang Step 1 & Step 2) ──────────────
+
+  /// Whether this repository implementation supports per-session discharge reports.
+  bool get supportsDischargeSessions => true;
+
+  Future<DischargeSessionsOverviewEntity> getDischargeSessions({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  });
+
+  Future<DischargeSessionActionResult> createDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    List<Map<String, dynamic>> items = const [],
+    String? notes,
+    String? clientEventId,
+  });
+
+  Future<DischargeSessionActionResult> updateDischargeSessionItems({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    List<Map<String, dynamic>> addItems = const [],
+    List<Map<String, dynamic>> replaceItems = const [],
+    List<String> removeLogIds = const [],
+    String? notes,
+  });
+
+  Future<DischargeSessionActionResult> closeDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+  });
+
+  Future<DischargeSessionActionResult> voidDischargeSession({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required int baseVersion,
+    required String voidReason,
+  });
+
+  Future<String> finishBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+  });
+
+  Future<String> reopenBongkar({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String reopenReason,
+  });
+
+  Future<DischargeSessionPhotoEntity> uploadDischargeSessionPhoto({
+    required String sessionId,
+    required String checkpointId,
+    required String movementId,
+    required String dischargeSessionId,
+    required String fieldKey,
+    required String filePath,
+    String? caption,
+  });
+
+  // ── PBM Trips (Step 1 Multi-Trip Tracking) ────────────────────────────────
+
+  Future<PbmTripsOverviewEntity> getPbmTrips({
+    required String sessionId,
+    required String checkpointId,
+  }) => throw UnimplementedError('getPbmTrips is not supported');
+
+  Future<PbmTripEntity> createPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    String? clientEventId,
+    String? notes,
+  }) => throw UnimplementedError('createPbmTrip is not supported');
+
+  Future<PbmTripEntity> recordPbmMilestone({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String milestone,
+    required double latitude,
+    required double longitude,
+    DateTime? eventAt,
+  }) => throw UnimplementedError('recordPbmMilestone is not supported');
+
+  Future<PbmTripEntity> voidPbmTrip({
+    required String sessionId,
+    required String checkpointId,
+    required String tripId,
+    required String reason,
+  }) => throw UnimplementedError('voidPbmTrip is not supported');
 }
 

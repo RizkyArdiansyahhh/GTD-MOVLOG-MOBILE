@@ -41,7 +41,7 @@ class OfflineDashboardRepository implements DashboardRepository {
   Future<DashboardSummary> getDashboardSummary() async {
     // 1. Attempt best-effort background pull from live Laravel API
     try {
-      await _assignmentRepository.refreshAssignments();
+      await _assignmentRepository.refreshAssignments(pruneStaleSessions: true);
     } on ApiException catch (e) {
       debugPrint(
         '[OfflineDashboardRepository] Live sessions refresh failed (${e.statusCode}): ${e.message}. Using cached SQLite metrics.',
@@ -104,7 +104,7 @@ class OfflineDashboardRepository implements DashboardRepository {
   Future<List<RecentActivity>> getRecentActivities() async {
     // 1. Attempt best-effort refresh
     try {
-      await _assignmentRepository.refreshAssignments();
+      await _assignmentRepository.refreshAssignments(pruneStaleSessions: true);
     } catch (_) {
       // Fallback to local
     }

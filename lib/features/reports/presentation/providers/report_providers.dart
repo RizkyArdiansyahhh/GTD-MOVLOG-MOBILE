@@ -1,18 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/database/database_provider.dart';
 import '../../../../core/sync/sync_providers.dart';
-import '../../data/repositories/offline_report_repository.dart';
+import '../../data/repositories/online_report_repository.dart';
 import '../../domain/entities/activity_report.dart';
 import '../../domain/entities/discharge_progress_log_entity.dart';
+import '../../domain/entities/discharge_session_entity.dart';
 import '../../domain/entities/packing_list_item.dart';
 import '../../domain/repositories/report_repository.dart';
 
-/// Provider for [ReportRepository] interface, defaulting to [OfflineReportRepository].
+/// Provider for [ReportRepository] interface using Online-Only API repository.
 final reportRepositoryProvider = Provider<ReportRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
   final apiClient = ref.watch(apiClientProvider);
-  return OfflineReportRepository(db, apiClient: apiClient);
+  return OnlineReportRepository(apiClient);
 });
 
 /// Family FutureProvider fetching report draft for assignmentId & activityId.
@@ -25,14 +24,60 @@ final reportDraftProvider =
       return repository.getReportDraft(arg.assignmentId, arg.activityId);
     });
 
-/// Reactive stream provider for general report of a checkpoint.
+/// FutureProvider fetching the general checkpoint report live from Laravel API.
+final onlineGeneralReportProvider =
+    FutureProvider.family<
+      ActivityReport?,
+      ({String sessionId, String checkpointId})
+    >((ref, arg) async {
+      final repository = ref.watch(reportRepositoryProvider);
+      if (repository is OnlineReportRepository) {
+        return repository.fetchGeneralReport(
+          sessionId: arg.sessionId,
+          checkpointId: arg.checkpointId,
+        );
+      }
+      return repository.watchGeneralReport(arg.checkpointId).first;
+    });
+
+/// Legacy stream provider kept for interface compatibility.
 final generalReportStreamProvider =
     StreamProvider.family<ActivityReport?, String>((ref, checkpointId) {
   final repository = ref.watch(reportRepositoryProvider);
   return repository.watchGeneralReport(checkpointId);
 });
 
-/// Reactive stream provider for discharge progress logs of a movement.
+/// FutureProvider fetching live discharge progress logs from Laravel API.
+final onlineDischargeProgressLogsProvider =
+    FutureProvider.family<
+      List<DischargeProgressLogEntity>,
+      ({String sessionId, String checkpointId, String movementId})
+    >((ref, arg) async {
+      final repository = ref.watch(reportRepositoryProvider);
+      if (repository is OnlineReportRepository) {
+        return repository.fetchDischargeProgressLogs(
+          sessionId: arg.sessionId,
+          checkpointId: arg.checkpointId,
+          movementId: arg.movementId,
+        );
+      }
+      try {
+        await repository.refreshDischargeProgress(
+          sessionId: arg.sessionId,
+          checkpointId: arg.checkpointId,
+          movementId: arg.movementId,
+        );
+      } catch (_) {
+        // Keep graceful offline/mock fallback
+      }
+      final existing = await repository.getDischargeProgressLogs(arg.movementId);
+      if (existing.isNotEmpty) {
+        return existing;
+      }
+      return repository.watchDischargeProgressLogs(arg.movementId).first;
+    });
+
+/// Legacy stream provider kept for test compatibility.
 final dischargeProgressLogsStreamProvider =
     StreamProvider.family<List<DischargeProgressLogEntity>, String>((ref, movementId) {
   final repository = ref.watch(reportRepositoryProvider);
@@ -51,6 +96,18 @@ final packingListItemsProvider =
     FutureProvider.family<List<PackingListItem>, String>((ref, sessionId) {
   final repository = ref.watch(reportRepositoryProvider);
   return repository.getPackingListItems(sessionId);
+});
+
+/// Future provider for per-session discharge reports (Tongkang Step 1 & Step 2).
+final dischargeSessionsOverviewProvider = FutureProvider.autoDispose.family<
+    DischargeSessionsOverviewEntity,
+    ({String sessionId, String checkpointId, String movementId})>((ref, arg) async {
+  final repository = ref.watch(reportRepositoryProvider);
+  return repository.getDischargeSessions(
+    sessionId: arg.sessionId,
+    checkpointId: arg.checkpointId,
+    movementId: arg.movementId,
+  );
 });
 
 /// StateNotifier for handling report submission UI states.

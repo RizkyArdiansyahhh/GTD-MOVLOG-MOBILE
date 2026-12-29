@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -12,7 +14,7 @@ import '../../../reports/presentation/providers/report_providers.dart';
 
 /// Clean, simple Bottom Sheet to inspect Cargo Packing List items for any operational step.
 /// Fulfills meeting requirement: "packing list (dibuat menu terpisah yang simple di setiap step)".
-class PackingListBottomSheet extends ConsumerWidget {
+class PackingListBottomSheet extends ConsumerStatefulWidget {
   const PackingListBottomSheet({
     super.key,
     required this.sessionId,
@@ -56,23 +58,59 @@ class PackingListBottomSheet extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final packingAsync = ref.watch(packingListItemsProvider(sessionId));
+  ConsumerState<PackingListBottomSheet> createState() =>
+      _PackingListBottomSheetState();
+}
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.78,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+class _PackingListBottomSheetState
+    extends ConsumerState<PackingListBottomSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    if (value.isEmpty) {
+      if (_query.isNotEmpty) setState(() => _query = '');
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      setState(() => _query = value);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final packingAsync = ref.watch(packingListItemsProvider(widget.sessionId));
+
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final sheetHeight = (screenHeight * 0.78).clamp(
+      320.0,
+      (screenHeight - bottomInset - 32).clamp(320.0, screenHeight * 0.82),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        height: sheetHeight,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             // Drag handle
             Center(
               child: Container(
@@ -131,14 +169,11 @@ class PackingListBottomSheet extends ConsumerWidget {
             const Divider(color: AppColors.borderSubtle, height: 1),
 
             // Content
-            Flexible(
+            Expanded(
               child: packingAsync.when(
                 data: (items) => _buildItemList(context, items, ref),
-                loading: () => const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                    child: GtdLoading(message: 'Memuat data packing list...'),
-                  ),
+                loading: () => const Center(
+                  child: GtdLoading(message: 'Memuat data packing list...'),
                 ),
                 error: (err, _) => _buildErrorState(context, err, ref),
               ),
@@ -146,16 +181,18 @@ class PackingListBottomSheet extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 
   String _buildSubtitle() {
     final parts = <String>[];
-    if (stageSequence != null) {
-      parts.add('Tahap $stageSequence');
+    if (widget.stageSequence != null) {
+      parts.add('Tahap ${widget.stageSequence}');
     }
-    if (assignmentNumber != null && assignmentNumber!.isNotEmpty) {
-      parts.add('Sesi $assignmentNumber');
+    if (widget.assignmentNumber != null &&
+        widget.assignmentNumber!.isNotEmpty) {
+      parts.add('Sesi ${widget.assignmentNumber}');
     }
     return parts.isEmpty ? 'Manifes kargo operasional' : parts.join(' • ');
   }
@@ -167,7 +204,7 @@ class PackingListBottomSheet extends ConsumerWidget {
   ) {
     // If no specific packing list items returned, fallback to primary cargo from session if available
     if (items.isEmpty) {
-      if (cargoName != null && cargoName!.trim().isNotEmpty) {
+      if (widget.cargoName != null && widget.cargoName!.trim().isNotEmpty) {
         return ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
@@ -175,9 +212,9 @@ class PackingListBottomSheet extends ConsumerWidget {
             const SizedBox(height: AppSpacing.md),
             _buildItemCard(
               index: 1,
-              title: cargoName!.trim(),
-              quantity: totalQuantity,
-              unit: unit ?? 'Unit',
+              title: widget.cargoName!.trim(),
+              quantity: widget.totalQuantity,
+              unit: widget.unit ?? 'Unit',
               isFallback: true,
             ),
           ],
@@ -226,30 +263,122 @@ class PackingListBottomSheet extends ConsumerWidget {
       );
     }
 
-    return ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+    final filtered = _query.trim().isEmpty
+        ? items
+        : items.where((item) => item.matchesQuery(_query)).toList();
+
+    return Column(
       children: [
-        _buildSummaryBar(items.length),
-        const SizedBox(height: AppSpacing.md),
-        ...items.asMap().entries.map((entry) {
-          final idx = entry.key + 1;
-          final item = entry.value;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _buildItemCard(
-              index: idx,
-              title: item.rawName.isNotEmpty ? item.rawName : item.label,
-              quantity: item.quantity,
-              unit: item.unit,
-              code: item.id.startsWith('DOC-PL') ? item.id : null,
-            ),
-          );
-        }),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: Column(
+            children: [
+              _buildSummaryBar(
+                items.length,
+                filteredCount: _query.trim().isNotEmpty
+                    ? filtered.length
+                    : null,
+              ),
+              if (items.length > 5) ...[
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Cari nomor marking atau nama barang...',
+                    hintStyle: AppTypography.bodySmall.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _debounce?.cancel();
+                              _searchController.clear();
+                              setState(() => _query = '');
+                            },
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              size: 18,
+                              color: AppColors.textMuted,
+                            ),
+                          )
+                        : null,
+                    filled: true,
+                    fillColor: AppColors.surfaceSubtle,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.xl),
+                    child: Text(
+                      'Tidak ada barang yang cocok dengan "$_query".',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.xs,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
+                  itemCount: filtered.length,
+                  itemBuilder: (_, idx) {
+                    final item = filtered[idx];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _buildItemCard(
+                        index: idx + 1,
+                        title: item.displayTitle,
+                        subtitle: item.displaySubtitle,
+                        quantity: item.quantity,
+                        unit: item.unit,
+                        code: item.id.startsWith('DOC-PL') ? item.id : null,
+                      ),
+                    );
+                  },
+                ),
+        ),
       ],
     );
   }
 
-  Widget _buildSummaryBar(int totalItems) {
+  Widget _buildSummaryBar(int totalItems, {int? filteredCount}) {
+    final countLabel = filteredCount != null
+        ? '$filteredCount dari $totalItems item'
+        : '$totalItems item terdaftar';
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -262,7 +391,7 @@ class PackingListBottomSheet extends ConsumerWidget {
           ),
         ),
         Text(
-          '$totalItems item terdaftar',
+          countLabel,
           style: AppTypography.labelSmall.copyWith(
             fontWeight: FontWeight.w600,
             fontSize: 12,
@@ -276,6 +405,7 @@ class PackingListBottomSheet extends ConsumerWidget {
   Widget _buildItemCard({
     required int index,
     required String title,
+    String? subtitle,
     double? quantity,
     required String unit,
     String? code,
@@ -327,6 +457,18 @@ class PackingListBottomSheet extends ConsumerWidget {
                     color: AppColors.textPrimary,
                   ),
                 ),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
                 if (code != null) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -400,7 +542,7 @@ class PackingListBottomSheet extends ConsumerWidget {
               icon: const Icon(AppIcons.refresh, size: AppIconSize.status),
               label: const Text('Coba Lagi'),
               onPressed: () {
-                ref.invalidate(packingListItemsProvider(sessionId));
+                ref.invalidate(packingListItemsProvider(widget.sessionId));
               },
             ),
           ],

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radius.dart';
-import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/entities/assignment_activity.dart';
 
@@ -16,31 +16,35 @@ class AssignmentStageStepper extends StatelessWidget {
     required this.stages,
     required this.selectedSequence,
     required this.onStageSelected,
+    this.currentUserId,
+    this.dimUnassignedStages = false,
   });
 
   final List<AssignmentActivity> stages;
   final int selectedSequence;
   final ValueChanged<int> onStageSelected;
+  final String? currentUserId;
+  final bool dimUnassignedStages;
 
   static const List<String> stageTitles = [
     'Kapal',
-    'Tongkang',
     'Pelabuhan',
+    'Trucking',
     'Site',
   ];
 
-  static const List<String> stageSubtitles = [
-    'STS',
-    'Pelindo',
-    'Trucking',
-    'POD',
+  static const List<IconData> stageIcons = [
+    AppIcons.ship,
+    AppIcons.barge,
+    AppIcons.truck,
+    AppIcons.location,
   ];
 
-  static const List<IconData> stageIcons = [
-    Icons.directions_boat_rounded,
-    Icons.anchor_rounded,
-    Icons.local_shipping_rounded,
-    Icons.location_on_rounded,
+  static const List<List<List<dynamic>>> stageHugeIcons = [
+    HugeIcons.strokeRoundedCargoShip,
+    HugeIcons.strokeRoundedAnchor,
+    HugeIcons.strokeRoundedContainerTruck01,
+    HugeIcons.strokeRoundedLocation01,
   ];
 
   bool _isCompleted(AssignmentActivity activity) {
@@ -78,7 +82,6 @@ class AssignmentStageStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Pre-calculate activities and completion status for the 4 stages
     final stageActivities = List.generate(
       4,
       (i) => _getActivityForSequence(i + 1, i),
@@ -88,16 +91,8 @@ class AssignmentStageStepper extends StatelessWidget {
       (i) => _isCompleted(stageActivities[i]),
     );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.borderLg,
-        border: Border.all(color: AppColors.border),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(4, (index) {
@@ -106,94 +101,89 @@ class AssignmentStageStepper extends StatelessWidget {
           final activity = stageActivities[index];
           final isCompleted = stageCompleted[index];
           final isActive = _isInProgress(activity);
-          final icon = stageIcons[index];
+          final isAssignedStage =
+              !dimUnassignedStages || activity.isUserAssignedPic(currentUserId);
+          final hugeIcon = stageHugeIcons[index];
 
-          // Connector lines:
-          // Left connector exists for index > 0 and is active if the previous stage is completed
-          final isLeftLineActive = index > 0 && stageCompleted[index - 1];
-          // Right connector exists for index < 3 and is active if this stage is completed
-          final isRightLineActive = index < 3 && isCompleted;
+          final isLeftLineActive =
+              index > 0 && (stageCompleted[index - 1] || isCompleted || isActive);
+          final isRightLineActive = index < 3 && (isCompleted || isActive);
 
           return Expanded(
             child: InkWell(
               onTap: () => onStageSelected(seq),
               borderRadius: BorderRadius.circular(10),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Horizontal indicator row (Left line + Circle + Right line)
                     Row(
                       children: [
-                        // Left connector segment
                         Expanded(
                           child: index == 0
                               ? const SizedBox.shrink()
                               : Container(
-                                  height: 2.0,
+                                  height: 2.5,
                                   color: isLeftLineActive
                                       ? AppColors.primary
-                                      : AppColors.border,
+                                      : const Color(0xFFE5E7EB),
                                 ),
                         ),
-
-                        // Center circular indicator (36x36 px)
-                        _buildIndicatorCircle(
-                          icon: icon,
-                          isCompleted: isCompleted,
-                          isActive: isActive,
+                        Opacity(
+                          opacity: isAssignedStage ? 1.0 : 0.38,
+                          child: _buildIndicatorCircle(
+                            hugeIcon: hugeIcon,
+                            isCompleted: isCompleted,
+                            isActive: isActive,
+                            isSelected: isSelected,
+                          ),
                         ),
-
-                        // Right connector segment
                         Expanded(
                           child: index == 3
                               ? const SizedBox.shrink()
                               : Container(
-                                  height: 2.0,
+                                  height: 2.5,
                                   color: isRightLineActive
                                       ? AppColors.primary
-                                      : AppColors.border,
+                                      : const Color(0xFFE5E7EB),
                                 ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 8),
-
-                    // Stage Title
-                    Text(
-                      stageTitles[index],
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.headlineMedium.copyWith(
-                        fontSize: 13,
-                        fontWeight: (isSelected || isActive)
-                            ? FontWeight.w700
-                            : (isCompleted ? FontWeight.w600 : FontWeight.w500),
-                        color: (isSelected || isActive || isCompleted)
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
+                    const SizedBox(height: 7),
+                    Opacity(
+                      opacity: isAssignedStage ? 1.0 : 0.42,
+                      child: Text(
+                        stageTitles[index],
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headlineMedium.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : (isActive || isCompleted
+                                    ? FontWeight.w600
+                                    : FontWeight.w500),
+                          color: isSelected
+                              ? AppColors.primary
+                              : ((isActive || isCompleted)
+                                    ? AppColors.textPrimary
+                                    : AppColors.textSecondary),
+                        ),
                       ),
                     ),
-
-                    const SizedBox(height: 2),
-
-                    // Stage Subtitle
-                    Text(
-                      stageSubtitles[index],
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.labelSmall.copyWith(
-                        fontSize: 11,
-                        fontWeight: (isSelected || isActive)
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: (isSelected || isActive)
+                    const SizedBox(height: 5),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 2.5,
+                      width: isSelected ? 18 : 0,
+                      decoration: BoxDecoration(
+                        color: isAssignedStage
                             ? AppColors.primary
-                            : AppColors.textSecondary,
+                            : AppColors.textMuted,
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                   ],
@@ -207,54 +197,82 @@ class AssignmentStageStepper extends StatelessWidget {
   }
 
   Widget _buildIndicatorCircle({
-    required IconData icon,
+    required List<List<dynamic>> hugeIcon,
     required bool isCompleted,
     required bool isActive,
+    required bool isSelected,
   }) {
-    const double circleSize = 36.0;
+    const double circleSize = 32.0;
 
-    // Completed checkpoint: solid dark navy circle with white icon
     if (isCompleted) {
       return Container(
         key: const ValueKey('checkpoint_circle_completed'),
         width: circleSize,
         height: circleSize,
+        padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
           color: AppColors.primary,
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: 18, color: Colors.white),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 1.5),
+          ),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.check_rounded,
+            size: 17,
+            color: Colors.white,
+          ),
+        ),
       );
     }
 
-    // Active / in-progress checkpoint: solid dark navy circle with white icon (no double outline)
     if (isActive) {
       return Container(
         key: const ValueKey('checkpoint_circle_active'),
         width: circleSize,
         height: circleSize,
+        padding: const EdgeInsets.all(3),
         decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          color: AppColors.primary,
+          color: AppColors.secondary,
         ),
-        alignment: Alignment.center,
-        child: Icon(icon, size: 18, color: Colors.white),
+        child: Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.primary, width: 1.5),
+          ),
+          alignment: Alignment.center,
+          child: HugeIcon(
+            icon: hugeIcon,
+            size: 14,
+            strokeWidth: 2.2,
+            color: AppColors.primary,
+          ),
+        ),
       );
     }
 
-    // Upcoming checkpoint: white circle with subtle gray outline and muted gray icon
     return Container(
       key: const ValueKey('checkpoint_circle_upcoming'),
       width: circleSize,
       height: circleSize,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.border, width: 1.5),
+        color: isSelected ? AppColors.primarySoft : const Color(0xFFD1D5DB),
+        border: isSelected
+            ? Border.all(color: AppColors.primary, width: 1.5)
+            : null,
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: 18, color: AppColors.textSecondary),
+      child: HugeIcon(
+        icon: hugeIcon,
+        size: 15,
+        strokeWidth: isSelected ? 2.0 : 1.7,
+        color: isSelected ? AppColors.primary : Colors.white,
+      ),
     );
   }
 }

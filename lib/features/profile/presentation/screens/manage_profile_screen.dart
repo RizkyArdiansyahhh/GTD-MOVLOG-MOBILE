@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -67,7 +68,7 @@ class _ManageProfileScreenState extends ConsumerState<ManageProfileScreen> {
         backgroundColor: AppColors.background,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(AppIcons.arrowBack, size: AppIconSize.action),
           color: AppColors.textPrimary,
           onPressed: () => context.pop(),
         ),
@@ -117,7 +118,7 @@ class _ManageProfileScreenState extends ConsumerState<ManageProfileScreen> {
                         ),
                         child: const Center(
                           child: Icon(
-                            Icons.person,
+                            AppIcons.profile,
                             size: 54,
                             color: AppColors.surface,
                           ),
@@ -130,7 +131,7 @@ class _ManageProfileScreenState extends ConsumerState<ManageProfileScreen> {
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.camera_alt_rounded,
+                          AppIcons.camera,
                           size: 16,
                           color: AppColors.surface,
                         ),
@@ -148,20 +149,20 @@ class _ManageProfileScreenState extends ConsumerState<ManageProfileScreen> {
                     _buildTextField(
                       label: 'Nama Lengkap',
                       controller: _nameController,
-                      icon: Icons.person_outline_rounded,
+                      icon: AppIcons.profile,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _buildTextField(
                       label: 'Email',
                       controller: _emailController,
-                      icon: Icons.email_outlined,
+                      icon: AppIcons.email,
                       keyboardType: TextInputType.emailAddress,
                     ),
                     const SizedBox(height: AppSpacing.md),
                     _buildTextField(
                       label: 'Nomor Telepon',
                       controller: _phoneController,
-                      icon: Icons.phone_outlined,
+                      icon: AppIcons.phone,
                       keyboardType: TextInputType.phone,
                     ),
                   ],
@@ -176,25 +177,25 @@ class _ManageProfileScreenState extends ConsumerState<ManageProfileScreen> {
                     _buildReadOnlyRow(
                       'ID Karyawan',
                       profile.employeeId,
-                      Icons.badge_outlined,
+                      AppIcons.badge,
                     ),
                     const Divider(height: 20, color: AppColors.border),
                     _buildReadOnlyRow(
                       'Departemen',
                       profile.department,
-                      Icons.business_outlined,
+                      AppIcons.business,
                     ),
                     const Divider(height: 20, color: AppColors.border),
                     _buildReadOnlyRow(
                       'Shift Kerja',
                       profile.currentShift,
-                      Icons.schedule_rounded,
+                      AppIcons.pending,
                     ),
                     const Divider(height: 20, color: AppColors.border),
                     _buildReadOnlyRow(
                       'Area Penugasan',
                       profile.assignedArea,
-                      Icons.map_outlined,
+                      AppIcons.map,
                     ),
                   ],
                 ),

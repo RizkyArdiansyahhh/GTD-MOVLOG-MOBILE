@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/network/api_exception.dart';
@@ -8,9 +9,13 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_button.dart';
+import '../../../assignments/domain/entities/packing_list_progress.dart';
+import '../../../assignments/presentation/providers/packing_list_progress_providers.dart';
 import '../../domain/entities/discharge_session_entity.dart';
 import '../../domain/entities/packing_list_item.dart';
 import '../providers/report_providers.dart';
+import '../screens/discharge_session_detail_screen.dart';
+import 'searchable_packing_list_picker.dart';
 
 /// Per-session unloading report manager for Tongkang Step 1 (`bongkar_mv`) and Step 2 (`discharge_port`).
 class DischargeSessionManagerWidget extends ConsumerStatefulWidget {
@@ -53,6 +58,12 @@ class _DischargeSessionManagerWidgetState
 
   void _refresh() {
     ref.invalidate(dischargeSessionsOverviewProvider(_key));
+    ref.invalidate(
+      checkpointPackingListProgressProvider((
+        sessionId: widget.sessionId,
+        checkpointId: widget.checkpointId,
+      )),
+    );
   }
 
   void _handleApiError(Object err) {
@@ -71,6 +82,47 @@ class _DischargeSessionManagerWidgetState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700),
     );
+  }
+
+  Future<void> _createQuickSession() async {
+    setState(() {
+      _isBusy = true;
+      _conflictMessage = null;
+    });
+    try {
+      final res = await ref.read(reportRepositoryProvider).createDischargeSession(
+            sessionId: widget.sessionId,
+            checkpointId: widget.checkpointId,
+            movementId: widget.movementId,
+          );
+      if (!mounted) return;
+      setState(() => _warnings = res.warnings);
+      _refresh();
+    } catch (e) {
+      _handleApiError(e);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _openSessionDetail(
+    DischargeSessionEntity session,
+    String effectiveUnit,
+  ) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DischargeSessionDetailScreen(
+          sessionId: widget.sessionId,
+          checkpointId: widget.checkpointId,
+          movementId: widget.movementId,
+          dischargeSessionId: session.id,
+          photoFieldKey: widget.photoFieldKey,
+          unit: effectiveUnit,
+          enabled: widget.enabled,
+        ),
+      ),
+    );
+    if (mounted) _refresh();
   }
 
   Future<void> _openNewSessionDialog(List<PackingListItem> packingItems) async {
@@ -114,20 +166,10 @@ class _DischargeSessionManagerWidgetState
               ],
               if (addInitialItem || packingItems.isEmpty) ...[
                 if (packingItems.isNotEmpty)
-                  DropdownButtonFormField<PackingListItem>(
-                    value: selectedItem,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Pilih Barang Packing List (Opsional)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    items: packingItems
-                        .map((p) => DropdownMenuItem(
-                              value: p,
-                              child: Text('${p.rawName} (${p.quantity} ${p.unit})', overflow: TextOverflow.ellipsis),
-                            ))
-                        .toList(),
+                  SearchablePackingListPicker(
+                    items: packingItems,
+                    selectedItem: selectedItem,
+                    hintText: 'Pilih barang packing list (opsional)',
                     onChanged: (val) => setModalState(() => selectedItem = val),
                   ),
                 const SizedBox(height: AppSpacing.sm),
@@ -257,20 +299,10 @@ class _DischargeSessionManagerWidgetState
               ),
               const SizedBox(height: AppSpacing.md),
               if (packingItems.isNotEmpty) ...[
-                DropdownButtonFormField<PackingListItem>(
-                  value: selectedItem,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Barang Packing List (Opsional)',
-                    border: OutlineInputBorder(),
-                    isDense: true,
-                  ),
-                  items: packingItems
-                      .map((p) => DropdownMenuItem(
-                            value: p,
-                            child: Text('${p.rawName} (${p.quantity} ${p.unit})', overflow: TextOverflow.ellipsis),
-                          ))
-                      .toList(),
+                SearchablePackingListPicker(
+                  items: packingItems,
+                  selectedItem: selectedItem,
+                  hintText: 'Pilih barang packing list (opsional)',
                   onChanged: (val) => setModalState(() => selectedItem = val),
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -533,7 +565,7 @@ class _DischargeSessionManagerWidgetState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.cloud_off_outlined, color: Colors.amber.shade800, size: 20),
+            HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, color: Colors.amber.shade800, size: 20),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(
@@ -562,20 +594,32 @@ class _DischargeSessionManagerWidgetState
     final overviewAsync = ref.watch(dischargeSessionsOverviewProvider(_key));
     final packingAsync = ref.watch(packingListItemsProvider(widget.sessionId));
     final packingItems = packingAsync.valueOrNull ?? const <PackingListItem>[];
+    final progressAsync = ref.watch(
+      checkpointPackingListProgressProvider((
+        sessionId: widget.sessionId,
+        checkpointId: widget.checkpointId,
+      )),
+    );
+    final packingProgress = progressAsync.valueOrNull;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: overviewAsync.when(
-        loading: () => const Padding(
-          padding: EdgeInsets.all(AppSpacing.md),
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+    return overviewAsync.when(
+      loading: () => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.border),
         ),
-        error: (err, _) => Column(
+        child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      ),
+      error: (err, _) => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -585,313 +629,866 @@ class _DischargeSessionManagerWidgetState
             const SizedBox(height: AppSpacing.xs),
             TextButton.icon(
               onPressed: _refresh,
-              icon: const Icon(Icons.refresh, size: 16),
+              icon: const HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 16, color: AppColors.primary),
               label: const Text('Muat Ulang'),
             ),
           ],
         ),
-        data: (overview) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header status + total
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'LAPORAN BONGKAR PER SESI',
-                        style: AppTypography.labelSmall.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Total: ${overview.totalQuantity.toStringAsFixed(2)} ${widget.unit}',
-                        style: AppTypography.titleMedium.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+      ),
+      data: (overview) {
+        String fmtQty(double v) =>
+            v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(2);
+        final effectiveUnit =
+            (packingProgress?.overall.unit?.trim().isNotEmpty ?? false)
+            ? packingProgress!.overall.unit!.trim()
+            : (packingItems.isNotEmpty &&
+                      packingItems.first.unit.trim().isNotEmpty
+                  ? packingItems.first.unit.trim()
+                  : widget.unit);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── CARD MASTER (Terpisah dari daftar card sesi) ──
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
-                  _BongkarBadge(status: overview.bongkarStatus),
                 ],
               ),
-
-              if (_conflictMessage != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.shade50,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: Colors.amber.shade300),
-                  ),
-                  child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 18),
-                      const SizedBox(width: AppSpacing.xs),
                       Expanded(
-                        child: Text(
-                          _conflictMessage!,
-                          style: const TextStyle(fontSize: 12, color: Colors.black87),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _conflictMessage = null);
-                          _refresh();
-                        },
-                        child: const Text('Muat Ulang'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              if (_warnings.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm),
-                ..._warnings.map((w) => Container(
-                      margin: const EdgeInsets.only(bottom: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.orange.shade50,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(color: Colors.orange.shade200),
-                      ),
-                      child: Text(
-                        w.message,
-                        style: TextStyle(fontSize: 11.5, color: Colors.orange.shade900),
-                      ),
-                    )),
-              ],
-
-              const SizedBox(height: AppSpacing.sm),
-
-              // Sessions list
-              if (overview.sessions.isEmpty && overview.legacyNotes == null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Text(
-                    'Belum ada sesi bongkar. Ketuk "Buka Sesi Bongkar Baru" untuk memulai.',
-                    style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
-                  ),
-                ),
-
-              ...overview.sessions.map((s) {
-                final expanded = _expandedSessionIds.contains(s.id) || s.isOpen;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    side: BorderSide(
-                      color: s.isVoided ? Colors.red.shade200 : AppColors.border,
-                    ),
-                  ),
-                  child: ExpansionTile(
-                    initiallyExpanded: expanded,
-                    onExpansionChanged: (v) {
-                      setState(() {
-                        if (v) {
-                          _expandedSessionIds.add(s.id);
-                        } else {
-                          _expandedSessionIds.remove(s.id);
-                        }
-                      });
-                    },
-                    title: Row(
-                      children: [
-                        Text(
-                          'Sesi #${s.sessionNumber}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                            decoration: s.isVoided ? TextDecoration.lineThrough : null,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _SessionStatusChip(session: s),
-                        const Spacer(),
-                        Text(
-                          '${s.totalQuantity.toStringAsFixed(2)} ${widget.unit}',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    children: [
-                      if (s.isVoided && s.voidReason != null)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            borderRadius: BorderRadius.circular(AppRadius.sm),
-                          ),
-                          child: Text(
-                            'Dibatalkan: ${s.voidReason}',
-                            style: TextStyle(fontSize: 11.5, color: Colors.red.shade800),
-                          ),
-                        ),
-                      ...s.items.map((item) => ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              item.itemName,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                decoration: item.isVoided ? TextDecoration.lineThrough : null,
-                              ),
-                            ),
-                            subtitle: item.isModified
-                                ? const Text('diubah', style: TextStyle(fontSize: 10.5, color: Colors.orange))
-                                : null,
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${item.quantity} ${item.unit}',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 12.5,
-                                    decoration: item.isVoided ? TextDecoration.lineThrough : null,
-                                  ),
-                                ),
-                                if (widget.enabled && s.isOpen && !item.isVoided)
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_outlined, size: 16),
-                                    onPressed: _isBusy
-                                        ? null
-                                        : () => _openItemModal(s, packingItems, replaceLog: item),
-                                  ),
-                              ],
-                            ),
-                          )),
-                      if (s.photos.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: s.photos
-                                .map((p) => Chip(
-                                      label: Text(
-                                        p.lateUpload ? 'Foto (Susulan)' : 'Foto',
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                      avatar: const Icon(Icons.photo, size: 14),
-                                    ))
-                                .toList(),
-                          ),
-                        ),
-                      ],
-                      if (widget.enabled && !s.isVoided) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (s.isOpen)
-                              OutlinedButton.icon(
-                                onPressed: _isBusy ? null : () => _openItemModal(s, packingItems),
-                                icon: const Icon(Icons.add, size: 15),
-                                label: const Text('Tambah Barang', style: TextStyle(fontSize: 12)),
-                              ),
-                            OutlinedButton.icon(
-                              onPressed: _isBusy ? null : () => _pickAndUploadPhoto(s),
-                              icon: const Icon(Icons.camera_alt_outlined, size: 15),
-                              label: Text(
-                                s.isClosed ? 'Foto Susulan' : 'Tambah Foto',
-                                style: const TextStyle(fontSize: 12),
+                            Text(
+                              'PROGRES BONGKAR PER SESI',
+                              style: AppTypography.labelSmall.copyWith(
+                                fontSize: 10,
+                                letterSpacing: 0.5,
+                                color: AppColors.textSecondary,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (s.isOpen)
-                              ElevatedButton(
-                                onPressed: _isBusy ? null : () => _closeSession(s),
-                                child: const Text('Tutup Sesi', style: TextStyle(fontSize: 12)),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Total ${fmtQty(overview.totalQuantity)} $effectiveUnit',
+                              style: AppTypography.titleMedium.copyWith(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
                               ),
-                            TextButton(
-                              onPressed: _isBusy ? null : () => _voidSession(s),
-                              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-                              child: const Text('Void Sesi', style: TextStyle(fontSize: 12)),
                             ),
                           ],
                         ),
-                      ],
+                      ),
+                      const SizedBox(width: 8),
+                      _BongkarBadge(status: overview.bongkarStatus),
                     ],
                   ),
-                );
-              }),
+                  if (packingProgress != null) ...[
+                    const SizedBox(height: 12),
+                    _buildDynamicCargoTarget(
+                      packingProgress,
+                      overview.totalQuantity,
+                      fmtQty,
+                    ),
+                  ],
+                  if (_conflictMessage != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondarySoft,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(
+                          color: AppColors.secondary.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedAlertCircle,
+                            color: AppColors.statusWarning,
+                            size: 18,
+                          ),
+                          const SizedBox(width: AppSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              _conflictMessage!,
+                              style: const TextStyle(fontSize: 12, color: AppColors.textPrimary),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _conflictMessage = null);
+                              _refresh();
+                            },
+                            child: const Text('Muat Ulang'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (widget.enabled) ...[
+                    () {
+                      final activePlItems =
+                          packingProgress?.items
+                              .where((i) => i.isActive)
+                              .toList() ??
+                          const [];
+                      final allPackingListFulfilled =
+                          activePlItems.isNotEmpty &&
+                          activePlItems.every(
+                            (i) => i.availableQuantity <= 0.0001,
+                          );
+                      final hasEmptyOpenSession = overview.sessions.any(
+                        (s) =>
+                            s.isOpen &&
+                            !s.isVoided &&
+                            s.items.where((i) => !i.isVoided).isEmpty &&
+                            s.photos.isEmpty,
+                      );
+                      final showOpenNew =
+                          overview.bongkarStatus != 'FINISHED' &&
+                          !allPackingListFulfilled;
 
-              if (overview.legacyNotes != null)
-                Card(
-                  margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  child: ExpansionTile(
-                    title: Text(
-                      overview.legacyNotes!.label,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '${overview.legacyNotes!.items.length} catatan · ${overview.legacyNotes!.totalQuantity}',
-                      style: const TextStyle(fontSize: 11.5),
-                    ),
-                    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    children: overview.legacyNotes!.items
-                        .map((item) => ListTile(
-                              dense: true,
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(item.itemName, style: const TextStyle(fontSize: 12)),
-                              trailing: Text('${item.quantity} ${item.unit}', style: const TextStyle(fontSize: 12)),
-                            ))
-                        .toList(),
-                  ),
+                      if (!showOpenNew) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: (_isBusy || hasEmptyOpenSession)
+                                  ? null
+                                  : _createQuickSession,
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.primary,
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(
+                                  color: AppColors.border,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 11,
+                                  horizontal: 12,
+                                ),
+                              ),
+                              icon: HugeIcon(
+                                icon: HugeIcons.strokeRoundedAddCircle,
+                                size: 17,
+                                color: (_isBusy || hasEmptyOpenSession)
+                                    ? AppColors.textMuted
+                                    : AppColors.primary,
+                              ),
+                              label: const Text(
+                                'Buka Sesi Bongkar Baru',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (hasEmptyOpenSession) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Lengkapi atau batalkan sesi kosong yang sedang berjalan sebelum membuka sesi baru.',
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 11.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    }(),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // ── DAFTAR CARD SESI (Terpisah dari Card Master) ──
+            if (overview.sessions.isEmpty && overview.legacyNotes == null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
                 ),
+                child: Text(
+                  'Belum ada sesi bongkar. Ketuk "Buka Sesi Bongkar Baru" untuk memulai.',
+                  style: AppTypography.bodySmall.copyWith(color: AppColors.textSecondary),
+                ),
+              ),
 
-              if (widget.enabled) ...[
-                const SizedBox(height: AppSpacing.xs),
-                Row(
-                  children: [
-                    if (overview.bongkarStatus != 'FINISHED')
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _isBusy ? null : () => _openNewSessionDialog(packingItems),
-                          icon: const Icon(Icons.add_circle_outline, size: 17),
-                          label: const Text('Buka Sesi Bongkar Baru'),
-                        ),
-                      ),
-                    if (overview.canFinishBongkar) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          onPressed: _isBusy ? null : _finishBongkar,
-                          icon: const Icon(Icons.check_circle_outline, size: 17),
-                          label: const Text('Selesai Bongkar'),
-                        ),
-                      ),
-                    ],
-                    if (overview.canReopenBongkar)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _isBusy ? null : _reopenBongkar,
-                          icon: const Icon(Icons.lock_open, size: 17),
-                          label: const Text('Buka Kembali Bongkar'),
-                        ),
-                      ),
+            ...overview.sessions.map((s) {
+              final activeItemsCount = s.items.where((i) => !i.isVoided).length;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: s.isVoided
+                        ? AppColors.statusError.withValues(alpha: 0.35)
+                        : AppColors.border,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.03),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
                   ],
                 ),
-              ],
+                child: Material(
+                  color: Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _openSessionDetail(s, effectiveUnit),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Sesi ${s.sessionNumber}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: AppColors.textPrimary,
+                                  decoration: s.isVoided ? TextDecoration.lineThrough : null,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _SessionStatusChip(session: s),
+                              const Spacer(),
+                              Text(
+                                '${fmtQty(s.totalQuantity)} $effectiveUnit',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const HugeIcon(
+                                icon: HugeIcons.strokeRoundedArrowRight01,
+                                size: 18,
+                                color: AppColors.textMuted,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            '$activeItemsCount barang · ${s.photos.length} foto',
+                            style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          if (s.formattedTimeRange != null) ...[
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedClock01,
+                                  size: 13,
+                                  color: AppColors.textMuted,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    s.formattedTimeRange!,
+                                    style: AppTypography.bodySmall.copyWith(
+                                      fontSize: 11.5,
+                                      color: AppColors.textMuted,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                          if (s.isVoided && s.voidReason != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              'Dibatalkan: ${s.voidReason}',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.statusErrorDark,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+            if (overview.legacyNotes != null)
+              Card(
+                margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                elevation: 0,
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                child: ExpansionTile(
+                  title: Text(
+                    overview.legacyNotes!.label,
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${overview.legacyNotes!.items.length} catatan · ${overview.legacyNotes!.totalQuantity}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  children: overview.legacyNotes!.items
+                      .map((item) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(item.displayTitle, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            subtitle: item.displaySubtitle != null
+                                ? Text(item.displaySubtitle!, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary))
+                                : null,
+                            trailing: Text('${item.quantity} ${item.unit}', style: const TextStyle(fontSize: 12)),
+                          ))
+                      .toList(),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+  void _showMovementManifestSheet(
+    PackingListProgress progress,
+    Map<String, MovementManifestItem> manifest,
+    String Function(double) fmtQty,
+  ) {
+    final itemsById = {for (final item in progress.items) item.id: item};
+    final rows = manifest.entries
+        .map((e) => (item: itemsById[e.key], itemId: e.key, entry: e.value))
+        .toList()
+      ..sort((a, b) {
+        final lineA = a.item?.lineNo ?? 999999;
+        final lineB = b.item?.lineNo ?? 999999;
+        return lineA.compareTo(lineB);
+      });
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        final screenHeight = MediaQuery.sizeOf(ctx).height;
+        final sheetHeight = (screenHeight * 0.72).clamp(320.0, 620.0);
+
+        return SizedBox(
+          height: sheetHeight,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 10, bottom: 8),
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: AppRadius.borderPill,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Muatan Tongkang dari Tahap 1',
+                            style: AppTypography.titleMedium.copyWith(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${rows.length} barang terdaftar di armada ini',
+                            style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, thickness: 1, color: AppColors.borderSubtle),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(
+                    height: 16,
+                    thickness: 1,
+                    color: AppColors.borderSubtle,
+                  ),
+                  itemBuilder: (_, index) {
+                    final row = rows[index];
+                    final item = row.item;
+                    final m = row.entry;
+                    final unit = item?.unit ?? widget.unit;
+                    final title = item?.displayTitle ?? row.itemId;
+                    final subtitle = item?.displaySubtitle;
+                    final isDone = m.remainingQuantity <= 0.0001;
+
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                style: AppTypography.bodyMedium.copyWith(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textPrimary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (subtitle != null && subtitle.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  subtitle,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    fontSize: 11.5,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                              const SizedBox(height: 2),
+                              Text(
+                                'Dimuat ${fmtQty(m.loadedQuantity)} $unit · Dibongkar ${fmtQty(m.dischargedQuantity)} $unit',
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 11,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDone
+                                ? AppColors.primary
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: AppRadius.borderPill,
+                            border: isDone
+                                ? null
+                                : Border.all(color: AppColors.border),
+                          ),
+                          child: Text(
+                            isDone
+                                ? 'Selesai'
+                                : 'Sisa ${fmtQty(m.remainingQuantity)} $unit',
+                            style: AppTypography.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: isDone
+                                  ? Colors.white
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ],
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDynamicCargoTarget(
+    PackingListProgress progress,
+    double currentSessionTotal,
+    String Function(double) fmtQty,
+  ) {
+    final manifest = progress.manifestForMovement(widget.movementId);
+    if (manifest != null && manifest.isNotEmpty) {
+      final itemsById = {for (final item in progress.items) item.id: item};
+      final units = manifest.keys
+          .map((id) => itemsById[id]?.unit.trim().toUpperCase())
+          .whereType<String>()
+          .where((u) => u.isNotEmpty)
+          .toSet();
+      final isSingleUnit = units.length <= 1;
+      final manifestUnit = manifest.keys
+              .map((id) => itemsById[id]?.unit.trim())
+              .whereType<String>()
+              .where((u) => u.isNotEmpty)
+              .firstOrNull ??
+          ((progress.overall.unit?.trim().isNotEmpty ?? false)
+              ? progress.overall.unit!.trim()
+              : widget.unit);
+
+      final manifestLoadedTotal = manifest.values.fold<double>(
+        0.0,
+        (sum, m) => sum + m.loadedQuantity,
+      );
+      final doneItemCount = manifest.values
+          .where((m) => m.remainingQuantity <= 0.0001)
+          .length;
+      final isOverTarget = isSingleUnit &&
+          manifestLoadedTotal > 0 &&
+          currentSessionTotal > manifestLoadedTotal + 0.0001;
+      final remainingQty = isSingleUnit
+          ? (manifestLoadedTotal - currentSessionTotal)
+              .clamp(0.0, double.infinity)
+          : 0.0;
+      final excessQty = isSingleUnit
+          ? (currentSessionTotal - manifestLoadedTotal)
+              .clamp(0.0, double.infinity)
+          : 0.0;
+      final ratio = isSingleUnit
+          ? (manifestLoadedTotal > 0
+              ? (currentSessionTotal / manifestLoadedTotal).clamp(0.0, 1.0)
+              : 0.0)
+          : (manifest.isNotEmpty
+              ? (doneItemCount / manifest.length).clamp(0.0, 1.0)
+              : 0.0);
+
+      final leftLabel = isSingleUnit
+          ? 'Muatan Tongkang · ${fmtQty(manifestLoadedTotal)} $manifestUnit (${manifest.length} item)'
+          : 'Muatan Tongkang · ${manifest.length} item dari Tahap 1';
+      final rightLabel = isSingleUnit
+          ? (isOverTarget
+              ? 'Melebihi +${fmtQty(excessQty)} $manifestUnit'
+              : (remainingQty <= 0.0001
+                  ? 'Selesai'
+                  : 'Sisa ${fmtQty(remainingQty)} $manifestUnit'))
+          : '$doneItemCount dari ${manifest.length} selesai';
+
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isOverTarget
+                ? AppColors.statusError.withValues(alpha: 0.4)
+                : AppColors.borderSubtle,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    leftLabel,
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  rightLabel,
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isOverTarget
+                        ? AppColors.statusErrorDark
+                        : AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: AppRadius.borderPill,
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                backgroundColor: AppColors.borderSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isOverTarget ? AppColors.statusError : AppColors.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Divider(
+              height: 1,
+              thickness: 1,
+              color: AppColors.borderSubtle,
+            ),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: () => _showMovementManifestSheet(progress, manifest, fmtQty),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Lihat ${manifest.length} barang muatan dari Tahap 1',
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 16,
+                      color: AppColors.primary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final totalArmadas = progress.movements.length;
+    final overall = progress.overall;
+
+    if (overall.calculationMode == 'single_unit' &&
+        overall.totalQuantity != null &&
+        overall.totalQuantity! > 0) {
+      final totalPl = overall.totalQuantity!;
+      final plUnit = (overall.unit?.trim().isNotEmpty ?? false)
+          ? overall.unit!.trim()
+          : widget.unit;
+
+      final otherReported = progress.movements
+          .where((m) => m.id != widget.movementId)
+          .fold<double>(0.0, (sum, m) => sum + m.reportedQuantity);
+
+      final maxReceivable = totalArmadas <= 1
+          ? totalPl
+          : (totalPl - otherReported).clamp(0.0, double.infinity);
+
+      final isOverTarget = currentSessionTotal > maxReceivable + 0.0001;
+      final remaining = (maxReceivable - currentSessionTotal).clamp(
+        0.0,
+        double.infinity,
+      );
+      final excess = (currentSessionTotal - maxReceivable).clamp(
+        0.0,
+        double.infinity,
+      );
+      final ratio = maxReceivable > 0
+          ? (currentSessionTotal / maxReceivable).clamp(0.0, 1.0)
+          : 0.0;
+
+      final targetLabel = totalArmadas <= 1
+          ? '1 armada · Target ${fmtQty(maxReceivable)} $plUnit'
+          : '$totalArmadas armada · Maks. angkut ${fmtQty(maxReceivable)} $plUnit';
+
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isOverTarget
+                ? AppColors.statusError.withValues(alpha: 0.4)
+                : AppColors.borderSubtle,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    targetLabel,
+                    style: AppTypography.bodySmall.copyWith(
+                      fontSize: 11.5,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  isOverTarget
+                      ? 'Melebihi +${fmtQty(excess)} $plUnit'
+                      : 'Sisa ${fmtQty(remaining)} $plUnit',
+                  style: AppTypography.labelSmall.copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isOverTarget
+                        ? AppColors.statusErrorDark
+                        : AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: AppRadius.borderPill,
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 6,
+                backgroundColor: AppColors.borderSubtle,
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  isOverTarget ? AppColors.statusError : AppColors.primary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final activeItems = progress.items.where((i) => i.isActive).toList();
+    if (activeItems.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            totalArmadas <= 1
+                ? 'Sisa Muatan Packing List (1 Armada)'
+                : 'Sisa Muatan Packing List ($totalArmadas Armada)',
+            style: AppTypography.labelSmall.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          ...activeItems.take(4).map(
+                (item) => Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.displayTitle,
+                              style: AppTypography.bodySmall.copyWith(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            if (item.displaySubtitle != null)
+                              Text(
+                                item.displaySubtitle!,
+                                style: AppTypography.bodySmall.copyWith(
+                                  fontSize: 10.5,
+                                  color: AppColors.textSecondary,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Sisa ${fmtQty(item.remainingQuantity)} dari ${fmtQty(item.totalQuantity)} ${item.unit}',
+                        style: AppTypography.labelSmall.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+        ],
       ),
     );
   }
@@ -904,21 +1501,36 @@ class _BongkarBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final upper = status.toUpperCase();
-    final (label, color) = switch (upper) {
-      'FINISHED' => ('Selesai Bongkar', Colors.green),
-      'IN_PROGRESS' => ('Dalam Proses', Colors.amber.shade800),
-      _ => ('Belum Mulai', Colors.grey.shade600),
+    final (label, bg, fg, border) = switch (upper) {
+      'FINISHED' => (
+        'Selesai Bongkar',
+        AppColors.primary,
+        Colors.white,
+        null as Border?,
+      ),
+      'IN_PROGRESS' => (
+        'Dalam Proses',
+        AppColors.secondarySoft,
+        AppColors.statusWarning,
+        Border.all(color: AppColors.secondary.withValues(alpha: 0.55)),
+      ),
+      _ => (
+        'Belum Mulai',
+        Colors.white,
+        AppColors.textSecondary,
+        Border.all(color: AppColors.border),
+      ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
+        color: bg,
+        borderRadius: AppRadius.borderPill,
+        border: border,
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: fg),
       ),
     );
   }
@@ -930,20 +1542,351 @@ class _SessionStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = session.isVoided
-        ? ('Dibatalkan', Colors.red)
+    final (label, bg, fg, border) = session.isVoided
+        ? (
+            'Dibatalkan',
+            Colors.white,
+            AppColors.statusErrorDark,
+            Border.all(color: AppColors.statusError.withValues(alpha: 0.35)),
+          )
         : session.isOpen
-            ? ('OPEN', Colors.orange)
-            : ('CLOSED', Colors.green);
+            ? (
+                'Berjalan',
+                AppColors.secondarySoft,
+                AppColors.statusWarning,
+                Border.all(color: AppColors.secondary.withValues(alpha: 0.55)),
+              )
+            : (
+                'Selesai',
+                AppColors.primary,
+                Colors.white,
+                null as Border?,
+              );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
+        color: bg,
+        borderRadius: AppRadius.borderPill,
+        border: border,
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color),
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: fg),
+      ),
+    );
+  }
+}
+
+/// Sticky elevated bottom action bar for discharge-session tasks (`Selesai Bongkar` / `Buka Kembali` / `Kembali`).
+class DischargeSessionBottomActionBar extends ConsumerStatefulWidget {
+  const DischargeSessionBottomActionBar({
+    super.key,
+    required this.sessionId,
+    required this.checkpointId,
+    required this.movementId,
+    required this.enabled,
+    required this.onBack,
+  });
+
+  final String sessionId;
+  final String checkpointId;
+  final String movementId;
+  final bool enabled;
+  final VoidCallback onBack;
+
+  @override
+  ConsumerState<DischargeSessionBottomActionBar> createState() =>
+      _DischargeSessionBottomActionBarState();
+}
+
+class _DischargeSessionBottomActionBarState
+    extends ConsumerState<DischargeSessionBottomActionBar> {
+  bool _isBusy = false;
+
+  ({String sessionId, String checkpointId, String movementId}) get _key => (
+        sessionId: widget.sessionId,
+        checkpointId: widget.checkpointId,
+        movementId: widget.movementId,
+      );
+
+  void _refresh() {
+    ref.invalidate(dischargeSessionsOverviewProvider(_key));
+    ref.invalidate(
+      checkpointPackingListProgressProvider((
+        sessionId: widget.sessionId,
+        checkpointId: widget.checkpointId,
+      )),
+    );
+  }
+
+  void _showError(Object err) {
+    if (!mounted) return;
+    final msg = err is ApiException
+        ? err.message
+        : err.toString().replaceFirst('Exception: ', '');
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: AppColors.statusError),
+    );
+  }
+
+  Future<void> _finishBongkar() async {
+    setState(() => _isBusy = true);
+    try {
+      await ref.read(reportRepositoryProvider).finishBongkar(
+            sessionId: widget.sessionId,
+            checkpointId: widget.checkpointId,
+            movementId: widget.movementId,
+          );
+      _refresh();
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  Future<void> _reopenBongkar() async {
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final len = reasonCtrl.text.trim().length;
+          final canConfirm = len >= 5;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: 20,
+                right: 20,
+                top: 12,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: AppRadius.borderPill,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Buka Kembali Proses Bongkar?',
+                    style: AppTypography.titleMedium.copyWith(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: reasonCtrl,
+                    minLines: 2,
+                    maxLines: 3,
+                    onChanged: (_) => setModalState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Alasan buka kembali (minimal 5 karakter)',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          child: const Text('Batal'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          onPressed: canConfirm
+                              ? () => Navigator.of(ctx).pop(true)
+                              : null,
+                          child: const Text('Buka Kembali'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isBusy = true);
+    try {
+      await ref.read(reportRepositoryProvider).reopenBongkar(
+            sessionId: widget.sessionId,
+            checkpointId: widget.checkpointId,
+            movementId: widget.movementId,
+            reopenReason: reasonCtrl.text.trim(),
+          );
+      _refresh();
+    } catch (e) {
+      _showError(e);
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final overview =
+        ref.watch(dischargeSessionsOverviewProvider(_key)).valueOrNull;
+    final showFinish = widget.enabled && (overview?.canFinishBongkar ?? false);
+    final showReopen = widget.enabled && (overview?.canReopenBongkar ?? false);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: const Border(
+          top: BorderSide(color: AppColors.borderSubtle, width: 1),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+          child: showFinish
+              ? SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _isBusy ? null : _finishBongkar,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: _isBusy
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                    label: const Text(
+                      'Selesai Bongkar',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                )
+              : showReopen
+                  ? SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        onPressed: _isBusy ? null : _reopenBongkar,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          backgroundColor: Colors.white,
+                          side: const BorderSide(color: AppColors.border),
+                          shape: const StadiumBorder(),
+                        ),
+                        icon: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedLockPassword,
+                          size: 17,
+                          color: AppColors.primary,
+                        ),
+                        label: const Text(
+                          'Buka Kembali Bongkar',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    )
+                  : SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: widget.onBack,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: const Text(
+                          'Kembali',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+        ),
       ),
     );
   }

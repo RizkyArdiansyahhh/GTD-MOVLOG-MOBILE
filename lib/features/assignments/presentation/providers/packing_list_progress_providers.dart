@@ -15,7 +15,7 @@ typedef CheckpointProgressKey = ({String sessionId, String checkpointId});
 /// Fetches authoritative Packing List Progress for any checkpoint (Step 1-4)
 /// from Laravel API and merges any unsynced local pending quantity logs.
 final checkpointPackingListProgressProvider =
-    FutureProvider.family<PackingListProgress?, CheckpointProgressKey>((
+    FutureProvider.autoDispose.family<PackingListProgress?, CheckpointProgressKey>((
       ref,
       key,
     ) async {

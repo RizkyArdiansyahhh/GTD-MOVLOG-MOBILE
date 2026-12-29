@@ -9,6 +9,7 @@ class ActivityReport {
     required this.assignmentNumber,
     required this.location,
     required this.reportDate,
+    this.deliveryNoteDate,
     this.photoPaths = const [],
     this.notes = '',
     this.status = 'draft',
@@ -34,6 +35,7 @@ class ActivityReport {
   final String assignmentNumber;
   final String location;
   final String reportDate;
+  final String? deliveryNoteDate;
   final List<String> photoPaths;
   final String notes;
   final String status;
@@ -53,6 +55,7 @@ class ActivityReport {
   final int dischargeSessionsCount;
 
   ActivityReport copyWith({
+    String? deliveryNoteDate,
     List<String>? photoPaths,
     String? notes,
     String? status,
@@ -73,6 +76,7 @@ class ActivityReport {
       assignmentNumber: assignmentNumber,
       location: location,
       reportDate: reportDate,
+      deliveryNoteDate: deliveryNoteDate ?? this.deliveryNoteDate,
       photoPaths: photoPaths ?? this.photoPaths,
       notes: notes ?? this.notes,
       status: status ?? this.status,

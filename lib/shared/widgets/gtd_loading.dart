@@ -9,7 +9,7 @@ class GtdLoading extends StatelessWidget {
   const GtdLoading({
     super.key,
     this.message,
-    this.size = 36.0,
+    this.size = 34.0,
     this.color = AppColors.primary,
   });
 
@@ -30,16 +30,18 @@ class GtdLoading extends StatelessWidget {
               width: size,
               height: size,
               child: CircularProgressIndicator(
-                strokeWidth: 3.0,
+                strokeWidth: 2.8,
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
             if (message != null) ...[
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm2),
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: AppTypography.bodyMedium,
+                style: AppTypography.bodyMedium.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ],
           ],

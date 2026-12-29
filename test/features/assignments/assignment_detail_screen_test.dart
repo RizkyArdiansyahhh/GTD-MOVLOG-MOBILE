@@ -100,22 +100,19 @@ void main() {
         // 1. Header info
         expect(find.text('Detail Shipment'), findsOneWidget);
         expect(find.text('OPS-JKT-09241'), findsOneWidget);
+        // 3. Movement Section & Add Tongkang Button (Tab 0: Armada)
+        expect(find.text('Daftar Armada Tongkang'), findsOneWidget);
+        expect(find.text('+ Tambah Tongkang'), findsOneWidget);
+        expect(find.text('Tongkang Maju Jaya'), findsOneWidget);
+
+        // 4. Overview tab
+        await tester.ensureVisible(find.text('Overview'));
+        await tester.tap(find.text('Overview'));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('Pelabuhan Tanjung Priok, Dermaga 12'),
           findsOneWidget,
         );
-
-        // 2. 4-Stage Stepper
-        expect(find.text('TAHAP OPERASIONAL'), findsOneWidget);
-        expect(find.text('Kapal'), findsOneWidget);
-        expect(find.text('Tongkang'), findsOneWidget);
-        expect(find.text('Pelabuhan'), findsOneWidget);
-        expect(find.text('Site'), findsOneWidget);
-
-        // 3. Movement Section & Add Tongkang Button
-        expect(find.text('Daftar Armada Tongkang'), findsOneWidget);
-        expect(find.text('+ Tambah Tongkang'), findsOneWidget);
-        expect(find.text('Tongkang Maju Jaya'), findsOneWidget);
       },
     );
 
@@ -133,9 +130,13 @@ void main() {
         await tester.tap(find.text('Pelabuhan'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Tahap 3: Pelabuhan (Trucking)'), findsOneWidget);
         expect(find.text('Daftar Armada Truk'), findsOneWidget);
         expect(find.text('+ Tambah Truk'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Overview'));
+        await tester.tap(find.text('Overview'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tahap 3: Pelabuhan (Trucking)'), findsOneWidget);
       },
     );
 
@@ -174,8 +175,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        // Ensure visible & tap "+ Tambah Tongkang"
-        final tambahTongkangFinder = find.text('+ Tambah Tongkang');
+        // Switch to Tongkang tab where "Tambah Tongkang" tooltip button lives
+        final tongkangTab = find.text('Tongkang');
+        if (tongkangTab.evaluate().isNotEmpty) {
+          await tester.tap(tongkangTab.last);
+          await tester.pumpAndSettle();
+        }
+
+        // Ensure visible & tap "Tambah Tongkang"
+        final tambahTongkangFinder = find.text('Tambah Tongkang');
         await tester.ensureVisible(tambahTongkangFinder);
         await tester.pumpAndSettle();
 
@@ -183,17 +191,18 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify Dialog is open
-        expect(find.text('Tambah Tongkang Baru'), findsOneWidget);
-        expect(find.text('Tongkang 2'), findsOneWidget);
+        expect(find.byType(AddMovementDialog), findsOneWidget);
 
         // Submit via dialog button
-        await tester.tap(find.text('TAMBAH TONGKANG'));
+        await tester.tap(
+          find.widgetWithText(ElevatedButton, 'Tambah Tongkang'),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
 
         // Verify dialog closed and new movement is rendered
-        expect(find.text('Tambah Tongkang Baru'), findsNothing);
+        expect(find.byType(AddMovementDialog), findsNothing);
         expect(find.text('Tongkang 2'), findsOneWidget);
       },
     );
@@ -268,8 +277,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        // Switch to Step 3 (Pelabuhan / Trucking)
+        // Switch to Step 3 (Pelabuhan / Trucking) & expand Master Packing List
         await tester.tap(find.text('Pelabuhan'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Master Packing List'));
+        await tester.tap(find.text('Master Packing List'));
         await tester.pumpAndSettle();
 
         // Verify Quantity Progress Card displays actual moved quantity = 11.0, allocated = 20.0
@@ -310,8 +322,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        // Switch to Step 3
+        // Switch to Step 3 & expand Master Packing List
         await tester.tap(find.text('Pelabuhan'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Master Packing List'));
+        await tester.tap(find.text('Master Packing List'));
         await tester.pumpAndSettle();
 
         // Actual moved must be 0.0, NOT 10.0
@@ -348,8 +363,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        // Switch to Step 3
+        // Switch to Step 3 & expand Master Packing List
         await tester.tap(find.text('Pelabuhan'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Master Packing List'));
+        await tester.tap(find.text('Master Packing List'));
         await tester.pumpAndSettle();
 
         // Actual moved must be 7.0, NOT 10.0
@@ -410,6 +428,11 @@ void main() {
         expect(badge.textColor, AppColors.statusInTransit);
         expect(find.text('In Transit'), findsOneWidget);
 
+        // Switch to Overview tab
+        await tester.ensureVisible(find.text('Overview'));
+        await tester.tap(find.text('Overview'));
+        await tester.pumpAndSettle();
+
         // 3. Section 2: MUATAN (Cargo & Total Unit)
         expect(find.text('MUATAN'), findsOneWidget);
         expect(
@@ -467,6 +490,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Overview'));
+        await tester.tap(find.text('Overview'));
+        await tester.pumpAndSettle();
+
         expect(find.text('PROGRES PENGIRIMAN'), findsOneWidget);
         expect(find.text('25%'), findsOneWidget);
         expect(find.text('1 dari 4 tahap'), findsOneWidget);
@@ -519,6 +546,10 @@ void main() {
         );
 
         await tester.pump(const Duration(milliseconds: 650));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Master Packing List'));
+        await tester.tap(find.text('Master Packing List'));
         await tester.pumpAndSettle();
 
         expect(find.text('PROGRESS MUATAN (TONNAGE)'), findsOneWidget);
@@ -812,14 +843,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 650));
         await tester.pumpAndSettle();
 
-        final tambahTongkangFinder = find.text('+ Tambah Tongkang');
+        // Switch to Tongkang tab where "Tambah Tongkang" button lives
+        final tongkangTab = find.text('Tongkang');
+        if (tongkangTab.evaluate().isNotEmpty) {
+          await tester.tap(tongkangTab.last);
+          await tester.pumpAndSettle();
+        }
+
+        final tambahTongkangFinder = find.text('Tambah Tongkang');
         await tester.ensureVisible(tambahTongkangFinder);
         await tester.pumpAndSettle();
 
         await tester.tap(tambahTongkangFinder);
         await tester.pumpAndSettle();
 
-        expect(find.text('Tambah Tongkang Baru'), findsOneWidget);
+        expect(find.byType(AddMovementDialog), findsOneWidget);
         expect(
           find.textContaining('Master Tongkang gagal dimuat'),
           findsOneWidget,
@@ -827,7 +865,7 @@ void main() {
 
         final submitFinder = find.widgetWithText(
           ElevatedButton,
-          'TAMBAH TONGKANG',
+          'Tambah Tongkang',
         );
         expect(tester.widget<ElevatedButton>(submitFinder).onPressed, isNull);
 
@@ -847,7 +885,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pumpAndSettle();
 
-        expect(find.text('Tambah Tongkang Baru'), findsNothing);
+        expect(find.byType(AddMovementDialog), findsNothing);
         expect(find.text('TB. Borneo Manual'), findsOneWidget);
       },
     );
@@ -957,7 +995,7 @@ void main() {
         final truckImg = tester.widget<Image>(find.byType(Image));
         final resizeImg = truckImg.image as ResizeImage;
         final assetImg = resizeImg.imageProvider as AssetImage;
-        expect(assetImg.assetName, contains('truck_icon.webp'));
+        expect(assetImg.assetName, contains('truck_icon.png'));
       },
     );
 
@@ -1011,10 +1049,7 @@ void main() {
         );
 
         await tester.pumpAndSettle();
-        expect(
-          find.text('Sisa kuota sesi belum dialokasikan: 500 Ton'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Alokasi Muatan'), findsNothing);
 
         await tester.tap(find.byType(DropdownButton<String>).first);
         await tester.pumpAndSettle();
@@ -1025,10 +1060,9 @@ void main() {
         await tester.enterText(fields.at(0), 'B 9988 XYZ');
         await tester.enterText(fields.at(1), 'Hino 500');
         await tester.enterText(fields.at(2), 'PT Logistik Jaya');
-        await tester.enterText(fields.at(3), '30');
         await tester.pump();
 
-        await tester.tap(find.widgetWithText(ElevatedButton, 'TAMBAH TRUK'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Tambah Truk'));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.pumpAndSettle();
 
@@ -1036,7 +1070,7 @@ void main() {
         expect(submittedTruckId, isNull);
         expect(submittedBrandModel, 'Hino 500');
         expect(submittedVendorName, 'PT Logistik Jaya');
-        expect(submittedCapacityTon, 30.0);
+        expect(submittedCapacityTon, isNull);
       },
     );
 
@@ -1091,7 +1125,7 @@ void main() {
           find.text('Plat nomor "B 9988 XYZ" sudah terdaftar di tahap ini.'),
           findsOneWidget,
         );
-        final submitBtn = find.widgetWithText(ElevatedButton, 'TAMBAH TRUK');
+        final submitBtn = find.widgetWithText(ElevatedButton, 'Tambah Truk');
         expect(tester.widget<ElevatedButton>(submitBtn).onPressed, isNull);
       },
     );

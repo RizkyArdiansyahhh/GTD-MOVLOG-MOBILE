@@ -71,7 +71,7 @@ class MockAssignmentRepository implements AssignmentRepository {
   }
 
   @override
-  Future<void> refreshAssignments() async {}
+  Future<void> refreshAssignments({bool pruneStaleSessions = false}) async {}
 
   @override
   Future<void> refreshAssignmentById(String id) async {}

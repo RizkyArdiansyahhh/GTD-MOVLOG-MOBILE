@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_button.dart';
@@ -33,8 +34,8 @@ class AssignmentActivityItem extends StatelessWidget {
           Row(
             children: [
               const Icon(
-                Icons.directions_boat_outlined,
-                size: 20,
+                AppIcons.ship,
+                size: AppIconSize.card,
                 color: AppColors.primary,
               ),
               const SizedBox(width: AppSpacing.xs + 2),
@@ -60,8 +61,8 @@ class AssignmentActivityItem extends StatelessWidget {
                 child: Row(
                   children: [
                     const Icon(
-                      Icons.scale_outlined,
-                      size: 16,
+                      AppIcons.weight,
+                      size: AppIconSize.status,
                       color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: AppSpacing.xs),
@@ -85,8 +86,8 @@ class AssignmentActivityItem extends StatelessWidget {
               Row(
                 children: [
                   const Icon(
-                    Icons.access_time_rounded,
-                    size: 16,
+                    AppIcons.pending,
+                    size: AppIconSize.status,
                     color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: AppSpacing.xs),

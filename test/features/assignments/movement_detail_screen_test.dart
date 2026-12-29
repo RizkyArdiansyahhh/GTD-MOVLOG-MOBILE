@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/screens/movement_detail_screen.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/widgets/quantity_progress_card.dart';
@@ -62,8 +63,8 @@ void main() {
       // 3. Granular Task Cards
       expect(find.text('LAPORAN MOVEMENT'), findsOneWidget);
       expect(find.text('Lashing'), findsWidgets);
-      expect(find.text('Quantity'), findsOneWidget);
-      expect(find.text('Dokumentasi Tongkang'), findsOneWidget);
+      expect(find.text('Bongkar Kargo MV ke Tongkang'), findsOneWidget);
+      expect(find.text('Barge Cast Off (Lepas Sandar)'), findsOneWidget);
       expect(find.text('Dokumen Manifest & BA'), findsOneWidget);
 
       // 4. Action Buttons
@@ -268,20 +269,20 @@ void main() {
         await tester.ensureVisible(picHeaderFinder);
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.chevronUp), findsOneWidget);
         expect(find.text('Budi Santoso'), findsWidgets);
 
         // 2. Tap header to collapse
         await tester.tap(picHeaderFinder);
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.chevronDown), findsOneWidget);
 
         // 3. Tap header again to re-expand
         await tester.tap(picHeaderFinder);
         await tester.pumpAndSettle();
 
-        expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+        expect(find.byIcon(AppIcons.chevronUp), findsOneWidget);
         expect(find.text('Budi Santoso'), findsWidgets);
       },
     );
@@ -292,19 +293,12 @@ void main() {
         final mockRepo = _SpyCompletionReportRepository();
         const template = TemplateSnapshot(
           templateName: 'Tongkang Template',
-          actions: [
-            ReportActionSnapshot(
-              key: 'ciqp',
-              title: 'CIQP',
-            ),
-          ],
+          actions: [ReportActionSnapshot(key: 'ciqp', title: 'CIQP')],
         );
 
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              reportRepositoryProvider.overrideWithValue(mockRepo),
-            ],
+            overrides: [reportRepositoryProvider.overrideWithValue(mockRepo)],
             child: MaterialApp(
               theme: AppTheme.lightTheme,
               home: MovementDetailScreen(
@@ -360,7 +354,7 @@ void main() {
         // Verified repository method was called
         expect(mockRepo.completedReportId, 'REP-CHK-001-MV-001');
         expect(
-          find.text('Laporan armada berhasil diselesaikan dan dicatat ke antrean sinkronisasi.'),
+          find.text('Laporan armada berhasil diselesaikan.'),
           findsOneWidget,
         );
       },

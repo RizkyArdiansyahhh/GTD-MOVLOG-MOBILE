@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/constants/error_constants.dart';
+import '../../../../core/network/api_config.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/sync/sync_providers.dart';
 import '../../../../core/sync/sync_types.dart';
+import '../../../notifications/presentation/providers/notification_providers.dart';
 import '../../data/datasources/secure_token_storage.dart';
 import '../../data/repositories/offline_auth_repository.dart';
 import '../../domain/entities/auth_session.dart';
@@ -19,18 +22,31 @@ final secureTokenStorageProvider = Provider<SecureTokenStorage>((ref) {
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
   final storage = ref.watch(secureTokenStorageProvider);
-  return OfflineAuthRepository(apiClient: apiClient, storage: storage);
+  return OfflineAuthRepository(
+    apiClient: apiClient,
+    storage: storage,
+    resolvePushIdForLogout: () {
+      try {
+        return ref
+            .read(pushNotificationServiceProvider)
+            .consumePushIdForLogout();
+      } catch (_) {
+        return null;
+      }
+    },
+  );
 });
 
 /// StateNotifier managing global app-level authentication state.
 class GlobalAuthNotifier extends StateNotifier<GlobalAuthState> {
-  GlobalAuthNotifier(this._repository, {this.onAuthenticated})
+  GlobalAuthNotifier(this._repository, {this.onAuthenticated, this.onLoggedOut})
     : super(const GlobalAuthState.initializing()) {
     restoreSession();
   }
 
   final AuthRepository _repository;
   final void Function()? onAuthenticated;
+  final void Function()? onLoggedOut;
 
   /// Restores session on app startup.
   Future<void> restoreSession() async {
@@ -78,11 +94,13 @@ class GlobalAuthNotifier extends StateNotifier<GlobalAuthState> {
       // Best effort: swallow remote logout errors. Local state is always cleared.
     } finally {
       state = const GlobalAuthState.unauthenticated();
+      onLoggedOut?.call();
     }
   }
 
   /// Marks authentication as required (e.g. on 401 unauthenticated response).
   void markAuthRequired({String? message}) {
+    if (!mounted) return;
     state = GlobalAuthState.authRequired(message: message);
   }
 
@@ -94,35 +112,66 @@ class GlobalAuthNotifier extends StateNotifier<GlobalAuthState> {
 }
 
 /// Global provider for [GlobalAuthState].
-final globalAuthProvider =
-    StateNotifierProvider<GlobalAuthNotifier, GlobalAuthState>((ref) {
-      final repo = ref.watch(authRepositoryProvider);
+final globalAuthProvider = StateNotifierProvider<GlobalAuthNotifier, GlobalAuthState>((
+  ref,
+) {
+  final repo = ref.watch(authRepositoryProvider);
 
-      final notifier = GlobalAuthNotifier(
-        repo,
-        onAuthenticated: () {
-          try {
-            final syncEngine = ref.read(syncEngineProvider);
-            syncEngine.resume();
-          } catch (_) {
-            // Gracefully ignore in environments where syncEngine is mocked or unprovided
-          }
-        },
-      );
-
-      // Listen to sync engine state for 401 session expiry / authRequired
-      ref.listen<AsyncValue<SyncState>>(syncStateProvider, (previous, next) {
-        final syncState = next.value;
-        if (syncState != null && syncState.status == SyncStatus.authRequired) {
-          notifier.markAuthRequired(
-            message:
-                syncState.lastError ?? 'Session expired. Please log in again.',
-          );
+  final notifier = GlobalAuthNotifier(
+    repo,
+    onAuthenticated: () {
+      if (!kOnlineOnlyMode) {
+        try {
+          final syncEngine = ref.read(syncEngineProvider);
+          syncEngine.resume();
+        } catch (_) {
+          // Gracefully ignore in environments where syncEngine is mocked or unprovided
         }
-      });
+      }
+      try {
+        ref.read(pushNotificationServiceProvider).onAuthenticated();
+      } catch (_) {
+        // Best effort in environments where push service is unprovided
+      }
+      try {
+        ref.read(unreadNotificationCountProvider.notifier).refresh();
+      } catch (_) {
+        // Best effort unread badge sync
+      }
+    },
+    onLoggedOut: () {
+      try {
+        ref.read(unreadNotificationCountProvider.notifier).reset();
+        ref.read(notificationInboxProvider.notifier).reset();
+      } catch (_) {
+        // Best effort cleanup on logout
+      }
+    },
+  );
 
-      return notifier;
+  // Listen to sync engine state for 401 session expiry / authRequired in offline-sync mode
+  if (!kOnlineOnlyMode) {
+    ref.listen<AsyncValue<SyncState>>(syncStateProvider, (previous, next) {
+      final syncState = next.value;
+      if (syncState != null && syncState.status == SyncStatus.authRequired) {
+        notifier.markAuthRequired(
+          message:
+              syncState.lastError ?? 'Session expired. Please log in again.',
+        );
+      }
     });
+  } else {
+    ref.read(apiClientProvider).setOnUnauthorizedCallback((_) {
+      Future.microtask(() {
+        notifier.markAuthRequired(
+          message: ErrorConstants.sessionExpiredMessage,
+        );
+      });
+    });
+  }
+
+  return notifier;
+});
 
 /// Convenience provider for current authenticated [AuthUser].
 final currentUserProvider = Provider<AuthUser?>((ref) {
@@ -134,34 +183,80 @@ final isAuthenticatedProvider = Provider<bool>((ref) {
   return ref.watch(globalAuthProvider).isAuthenticated;
 });
 
+/// Discrete status values for [LoginUiState].
+enum LoginStatus { initial, loading, success, error }
+
+/// Immutable UI state for the Login Screen.
+class LoginUiState {
+  const LoginUiState({this.status = LoginStatus.initial, this.error});
+
+  const LoginUiState.initial() : this(status: LoginStatus.initial);
+
+  const LoginUiState.loading() : this(status: LoginStatus.loading);
+
+  const LoginUiState.success() : this(status: LoginStatus.success);
+
+  const LoginUiState.error(AppErrorDescriptor error)
+    : this(status: LoginStatus.error, error: error);
+
+  final LoginStatus status;
+  final AppErrorDescriptor? error;
+
+  bool get isLoading => status == LoginStatus.loading;
+  bool get isSuccess => status == LoginStatus.success;
+  bool get hasError => status == LoginStatus.error && error != null;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LoginUiState &&
+          runtimeType == other.runtimeType &&
+          status == other.status &&
+          error == other.error;
+
+  @override
+  int get hashCode => Object.hash(status, error);
+}
+
 /// StateNotifier for Login Screen UI state.
-class LoginNotifier extends StateNotifier<AsyncValue<bool?>> {
-  LoginNotifier(this._ref) : super(const AsyncData(null));
+class LoginNotifier extends StateNotifier<LoginUiState> {
+  LoginNotifier(this._ref) : super(const LoginUiState.initial());
 
   final Ref _ref;
 
-  /// Resets state back to idle / AsyncData(null)
+  /// Resets state back to idle.
   void reset() {
-    state = const AsyncData(null);
+    state = const LoginUiState.initial();
   }
 
-  /// Triggers login presentation flow
-  Future<void> login(String username, String password) async {
-    state = const AsyncLoading();
+  /// Clears only active error state (e.g. when user starts editing inputs).
+  void clearError() {
+    if (state.hasError) {
+      state = const LoginUiState.initial();
+    }
+  }
+
+  /// Triggers login presentation flow with normalized error mapping.
+  Future<void> login(String email, String password) async {
+    state = const LoginUiState.loading();
+    final baseUrl = ApiConfig.resolveBaseUrl();
     try {
-      await _ref.read(globalAuthProvider.notifier).login(username, password);
-      state = const AsyncData(true);
+      await _ref.read(globalAuthProvider.notifier).login(email, password);
+      state = const LoginUiState.success();
     } on ApiException catch (e) {
-      state = AsyncError(e.message, StackTrace.current);
-    } catch (e, st) {
-      final msg = e.toString().replaceFirst('Exception: ', '');
-      state = AsyncError(msg, st);
+      state = LoginUiState.error(
+        ErrorConstants.fromApiException(e, baseUrl: baseUrl),
+      );
+    } catch (e) {
+      state = LoginUiState.error(
+        ErrorConstants.resolveError(e, baseUrl: baseUrl),
+      );
     }
   }
 }
 
 /// Provider for [LoginNotifier]
 final loginNotifierProvider =
-    StateNotifierProvider<LoginNotifier, AsyncValue<bool?>>((ref) {
+    StateNotifierProvider<LoginNotifier, LoginUiState>((ref) {
       return LoginNotifier(ref);
     });

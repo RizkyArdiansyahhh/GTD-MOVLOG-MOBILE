@@ -2,19 +2,31 @@ class DischargeSessionSummaryItemEntity {
   const DischargeSessionSummaryItemEntity({
     required this.packingListItemId,
     required this.itemName,
+    this.marksNumber,
     required this.unit,
     required this.totalQuantity,
   });
 
   final String? packingListItemId;
   final String itemName;
+  final String? marksNumber;
   final String unit;
   final double totalQuantity;
 
+  bool get hasMarksNumber =>
+      marksNumber != null && marksNumber!.trim().isNotEmpty;
+
+  String get displayTitle => hasMarksNumber ? marksNumber!.trim() : itemName;
+
+  String? get displaySubtitle =>
+      hasMarksNumber && itemName.trim().isNotEmpty ? itemName.trim() : null;
+
   factory DischargeSessionSummaryItemEntity.fromMap(Map<String, dynamic> map) {
+    final rawMarks = map['marks_number']?.toString().trim();
     return DischargeSessionSummaryItemEntity(
       packingListItemId: map['packing_list_item_id']?.toString(),
       itemName: map['item_name']?.toString() ?? 'Kargo Umum',
+      marksNumber: (rawMarks != null && rawMarks.isNotEmpty) ? rawMarks : null,
       unit: map['unit']?.toString() ?? 'TON',
       totalQuantity: (map['total_quantity'] as num?)?.toDouble() ?? 0.0,
     );
@@ -26,6 +38,7 @@ class DischargeSessionItemLogEntity {
     required this.id,
     required this.packingListItemId,
     required this.itemName,
+    this.marksNumber,
     required this.measureType,
     required this.quantity,
     required this.unit,
@@ -41,6 +54,7 @@ class DischargeSessionItemLogEntity {
   final String id;
   final String? packingListItemId;
   final String itemName;
+  final String? marksNumber;
   final String? measureType;
   final double quantity;
   final String unit;
@@ -54,11 +68,21 @@ class DischargeSessionItemLogEntity {
 
   bool get isVoided => voidedAt != null;
 
+  bool get hasMarksNumber =>
+      marksNumber != null && marksNumber!.trim().isNotEmpty;
+
+  String get displayTitle => hasMarksNumber ? marksNumber!.trim() : itemName;
+
+  String? get displaySubtitle =>
+      hasMarksNumber && itemName.trim().isNotEmpty ? itemName.trim() : null;
+
   factory DischargeSessionItemLogEntity.fromMap(Map<String, dynamic> map) {
+    final rawMarks = map['marks_number']?.toString().trim();
     return DischargeSessionItemLogEntity(
       id: map['id']?.toString() ?? '',
       packingListItemId: map['packing_list_item_id']?.toString(),
       itemName: map['item_name']?.toString() ?? 'Kargo Umum',
+      marksNumber: (rawMarks != null && rawMarks.isNotEmpty) ? rawMarks : null,
       measureType: map['measure_type']?.toString(),
       quantity: (map['quantity'] as num?)?.toDouble() ?? 0.0,
       unit: map['unit']?.toString() ?? 'TON',
@@ -153,6 +177,42 @@ class DischargeSessionEntity {
 
   bool get isOpen => status.toUpperCase() == 'OPEN' && !isVoided;
   bool get isClosed => status.toUpperCase() == 'CLOSED' && !isVoided;
+
+  /// Concise localized date & time range for session cards and headers.
+  String? get formattedTimeRange {
+    if (startedAt == null) return null;
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    String pad2(int n) => n.toString().padLeft(2, '0');
+    String fmtDate(DateTime d) => '${d.day} ${months[d.month - 1]}';
+    String fmtTime(DateTime d) => '${pad2(d.hour)}:${pad2(d.minute)}';
+
+    final start = startedAt!.toLocal();
+    if (endedAt == null) {
+      return '${fmtDate(start)} · Mulai ${fmtTime(start)}';
+    }
+    final end = endedAt!.toLocal();
+    final sameDay =
+        start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day;
+    if (sameDay) {
+      return '${fmtDate(start)} · ${fmtTime(start)} – ${fmtTime(end)}';
+    }
+    return '${fmtDate(start)} ${fmtTime(start)} – ${fmtDate(end)} ${fmtTime(end)}';
+  }
 
   factory DischargeSessionEntity.fromMap(Map<String, dynamic> map) {
     final openedBy = map['opened_by'];

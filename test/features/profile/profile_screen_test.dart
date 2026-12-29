@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:gtd_mobile_app/features/auth/data/repositories/mock_auth_repository.dart';
 import 'package:gtd_mobile_app/features/auth/presentation/providers/auth_providers.dart';
 import 'package:gtd_mobile_app/features/profile/data/repositories/mock_profile_repository.dart';
@@ -64,7 +65,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Header
-        expect(find.byIcon(Icons.person), findsOneWidget);
+        expect(find.byType(HugeIcon), findsWidgets);
         expect(find.text('Operational Team'), findsOneWidget);
         expect(find.text('operational@gtdlogistics.co.id'), findsOneWidget);
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gtd_mobile_app/core/theme/app_colors.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment_activity.dart';
@@ -84,7 +85,7 @@ void main() {
         expect(find.text('ASG-20260904-PSDCC5'), findsOneWidget);
 
         // 2. Location icon and destination are rendered
-        expect(find.byIcon(Icons.location_on_outlined), findsOneWidget);
+        expect(find.byIcon(AppIcons.locationOutline), findsOneWidget);
         expect(find.text('Balikpapan'), findsOneWidget);
 
         // 3. Status badge is rendered with Indonesian label
@@ -99,7 +100,7 @@ void main() {
         expect(find.text('Excavator CAT 320, Bulldozer CAT D6R'), findsNothing);
         expect(find.text('2 Unit'), findsNothing);
         expect(find.byType(LinearProgressIndicator), findsNothing);
-        expect(find.byIcon(Icons.inventory_2_outlined), findsNothing);
+        expect(find.byIcon(AppIcons.cargo), findsNothing);
 
         // 6. 4 Progress dots use 1 unified theme color (AppColors.statusInTransit)
         final dot1 = tester.widget<Container>(

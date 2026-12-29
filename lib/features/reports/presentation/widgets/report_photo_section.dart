@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -29,17 +30,13 @@ class ReportPhotoSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'UNGGAH FOTO LAPORAN',
-                  style: AppTypography.labelSmall.copyWith(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.5,
-                  ),
-                ),
+                Text('UNGGAH FOTO LAPORAN', style: AppTypography.overline),
                 const Text(
                   ' *',
-                  style: TextStyle(color: AppColors.statusError),
+                  style: TextStyle(
+                    color: AppColors.statusError,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ],
             ),
@@ -50,7 +47,7 @@ class ReportPhotoSection extends StatelessWidget {
                   vertical: 2,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.08),
+                  color: AppColors.primarySoft,
                   borderRadius: AppRadius.borderPill,
                 ),
                 child: Text(
@@ -77,8 +74,9 @@ class ReportPhotoSection extends StatelessWidget {
               GestureDetector(
                 onTap: onAddPhotoPressed,
                 child: GtdCard(
-                  color: AppColors.background,
-                  borderColor: AppColors.border,
+                  variant: GtdCardVariant.tonal,
+                  color: AppColors.surfaceSubtle,
+                  borderColor: AppColors.primary.withValues(alpha: 0.25),
                   padding: EdgeInsets.zero,
                   child: SizedBox(
                     width: 110,
@@ -86,24 +84,20 @@ class ReportPhotoSection extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.08),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.add_a_photo_outlined,
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
+                        const GtdIconBadge(
+                          icon: AppIcons.addPhoto,
+                          color: AppColors.primary,
+                          backgroundColor: AppColors.primarySoft,
+                          size: 36,
+                          iconSize: 18,
+                          borderRadius: 10,
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
                           'Tambah Foto',
                           style: AppTypography.labelSmall.copyWith(
                             color: AppColors.primary,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -120,23 +114,22 @@ class ReportPhotoSection extends StatelessWidget {
                     clipBehavior: Clip.none,
                     children: [
                       ClipRRect(
-                        borderRadius: AppRadius.borderMd,
+                        borderRadius: AppRadius.borderCard,
                         child: Container(
                           width: 120,
                           height: 100,
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             color: AppColors.primary,
-                            borderRadius: AppRadius.borderMd,
+                            borderRadius: AppRadius.borderCard,
                           ),
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              // Visual Simulation Icon for Captured Photo
                               Icon(
                                 index % 2 == 0
-                                    ? Icons.directions_boat_filled_rounded
-                                    : Icons.local_shipping_rounded,
-                                size: 48,
+                                    ? AppIcons.vessel
+                                    : AppIcons.truck,
+                                size: 44,
                                 color: Colors.white70,
                               ),
                               Positioned(
@@ -154,7 +147,7 @@ class ReportPhotoSection extends StatelessWidget {
                                   child: Row(
                                     children: [
                                       const Icon(
-                                        Icons.check_circle_rounded,
+                                        AppIcons.checkCircle,
                                         color: AppColors.statusSuccess,
                                         size: 10,
                                       ),
@@ -189,7 +182,7 @@ class ReportPhotoSection extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
-                              Icons.close_rounded,
+                              AppIcons.close,
                               size: 14,
                               color: Colors.white,
                             ),

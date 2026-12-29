@@ -1,36 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lottie/lottie.dart';
 
+import '../../../../core/constants/error_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_error_state.dart';
 import '../../../../shared/widgets/gtd_loading.dart';
 import '../../../assignments/presentation/providers/assignment_providers.dart';
+import '../../../notifications/presentation/providers/notification_providers.dart';
 import '../../../profile/presentation/providers/profile_providers.dart';
-import '../../../sync/presentation/widgets/sync_status_banner.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/dashboard_active_task_card.dart';
-import '../widgets/dashboard_quick_actions.dart';
+import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_recent_tasks_card.dart';
 import '../widgets/dashboard_summary_card.dart';
 
-/// Ultra-clean, premium Light Theme Dashboard screen matching reference design:
-/// - Top Dual-Pill Header (Profile info on left, Shift Aktif badge on right)
-/// - "Track Your Package" Search Bar with QR/Barcode scanner icon
-/// - Vibrant Green Hero Active Task Card with 3D isometric cargo boxes
-/// - 4 Squircle Quick Action buttons (Tugas, Lokasi, Laporan, Panduan)
-/// - Operational Summary Metrics
-/// - Recent Shipping card list with circular package status icons
+/// Streamlined Home Screen with a rich navy-to-white header transition,
+/// open KPI metrics in the navy hero zone, elevated white active task hero card,
+/// and Shipment-consistent `#F5F6F8` soft pill items on pure white.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
-  void _refreshDashboard(WidgetRef ref) {
+  static const Key fadeBackdropKey = Key('dashboard_header_fade');
+
+  Future<void> _refreshDashboard(WidgetRef ref) async {
     ref.invalidate(dashboardSummaryProvider);
     ref.invalidate(recentActivitiesProvider);
     ref.invalidate(profileProvider);
     ref.invalidate(assignmentListProvider);
+
+    await Future.wait([
+      ref.read(dashboardSummaryProvider.future).then((_) {}, onError: (_) {}),
+      ref.read(recentActivitiesProvider.future).then((_) {}, onError: (_) {}),
+      ref.read(unreadNotificationCountProvider.notifier).refresh(),
+    ]);
   }
 
   @override
@@ -39,355 +45,283 @@ class DashboardScreen extends ConsumerWidget {
     final activitiesAsync = ref.watch(recentActivitiesProvider);
     final profileAsync = ref.watch(profileProvider);
     final activeAssignment = ref.watch(activeAssignmentProvider);
+    final unreadNotificationCount = ref.watch(unreadNotificationCountProvider);
 
     final profile = profileAsync.valueOrNull;
     final userName = profile?.fullName ?? 'Petugas Lapangan';
-    final userShift = profile?.currentShift ?? 'Shift Aktif';
-    final userArea = profile?.assignedArea ?? 'GTD Logistics';
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () async => _refreshDashboard(ref),
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Dual-Pill Header (User pill on left, Shift Status pill on right)
-                Row(
-                  children: [
-                    // Left Pill: User Profile Card
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => context.go('/profile'),
-                        borderRadius: BorderRadius.circular(30),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 6,
-                          ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.surface,
+        body: Stack(
+          children: [
+            // Full-bleed hero illustration backdrop (MUNEEF-style) fading smoothly into white
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: topInset + 275,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: fadeBackdropKey,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        AppColors.primary,
+                        Color(0xFFF6E9CD),
+                        AppColors.surface,
+                      ],
+                    ),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const DecoratedBox(
+                        decoration: BoxDecoration(color: Color(0xFFF6E9CD)),
+                      ),
+                      Image.asset(
+                        'assets/images/banner.webp',
+                        fit: BoxFit.fitWidth,
+                        alignment: Alignment.topCenter,
+                        errorBuilder: (_, _, _) => const DecoratedBox(
                           decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                              color: AppColors.border,
-                              width: 1.2,
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                AppColors.primary,
+                                AppColors.primarySoft,
+                                AppColors.surface,
+                              ],
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: AppColors.textPrimary.withValues(
-                                  alpha: 0.04,
-                                ),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              // Avatar Circle
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryVariant,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.border,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.person_rounded,
-                                    size: 22,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              // Name & Subtitle
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      userName,
-                                      style: AppTypography.headlineMedium
-                                          .copyWith(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 1),
-                                    Text(
-                                      '$userShift • $userArea',
-                                      style: AppTypography.labelSmall.copyWith(
-                                        fontSize: 11,
-                                        color: AppColors.textSecondary,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    // Right Pill: Shift Status Badge (replaces coins pill, matching mockup shape)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                      // Bottom fade seamlessly into pure white body
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: 64,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: const [0.0, 0.55, 1.0],
+                              colors: [
+                                Colors.white.withValues(alpha: 0.0),
+                                Colors.white.withValues(alpha: 0.85),
+                                AppColors.surface,
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(color: AppColors.border, width: 1.2),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.textPrimary.withValues(
-                              alpha: 0.04,
-                            ),
-                            blurRadius: 10,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.statusSuccess,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            'Shift Aktif',
-                            style: AppTypography.labelSmall.copyWith(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.statusSuccess,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: AppSpacing.md),
-
-                // Operational Sync Banner
-                const SyncStatusBanner(),
-
-                const SizedBox(height: AppSpacing.sm),
-
-                // 2. "Track Your Package" Search Bar
-                InkWell(
-                  onTap: () => context.go('/assignments'),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    height: 50,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border, width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.textPrimary.withValues(alpha: 0.03),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.search_rounded,
-                          size: 22,
-                          color: AppColors.textSecondary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'Track Your Package / Cari Resi...',
-                            style: AppTypography.bodyMedium.copyWith(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.qr_code_scanner_rounded,
-                            size: 22,
-                            color: AppColors.primary,
-                          ),
-                          onPressed: () => context.go('/assignments'),
-                          splashRadius: 20,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
+              ),
+            ),
 
-                const SizedBox(height: AppSpacing.md),
-
-                // 3. Hero Feature Card (Vibrant Green with 3D Cargo Boxes)
-                DashboardActiveTaskCard(
-                  assignmentId: activeAssignment?.id,
-                  waybillNumber: activeAssignment?.assignmentNumber,
-                  route: activeAssignment != null
-                      ? '${activeAssignment.cargoName ?? activeAssignment.title} • ${activeAssignment.location}'
-                      : null,
-                  status: activeAssignment?.status ?? 'in_transit',
+            Column(
+              children: [
+                // 1. Fixed Header floating cleanly over the top of the hero illustration
+                DashboardHeader(
+                  userName: userName,
+                  role: profile?.role,
+                  onProfileTap: () => context.go('/profile'),
+                  onSyncTap: () => _refreshDashboard(ref),
+                  unreadNotificationCount: unreadNotificationCount,
+                  hasUnreadNotifications: unreadNotificationCount > 0,
+                  onNotificationTap: () => context.push('/notifications'),
                 ),
 
-                const SizedBox(height: AppSpacing.lg),
-
-                // 4. Quick Action Grid (4 Squircle buttons: Tugas, Lokasi, Laporan, Panduan)
-                const DashboardQuickActions(),
-
-                const SizedBox(height: AppSpacing.lg),
-
-                // 5. Section: Ringkasan Kerja (Metrics)
-                _buildSectionHeader('RINGKASAN KERJA'),
-                const SizedBox(height: 8),
-                summaryAsync.when(
-                  data: (summary) => DashboardSummaryCard(summary: summary),
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Center(
-                      child: GtdLoading(message: 'Memuat ringkasan...'),
-                    ),
-                  ),
-                  error: (err, _) => GtdErrorState(
-                    title: 'Gagal Memuat Ringkasan',
-                    message: err.toString(),
-                    onRetry: () => ref.invalidate(dashboardSummaryProvider),
-                  ),
-                ),
-
-                const SizedBox(height: AppSpacing.lg),
-
-                // 6. Section: Recent Shipping / Penugasan Terbaru
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PENUGASAN TERBARU',
-                          style: AppTypography.labelSmall.copyWith(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textSecondary,
-                            letterSpacing: 0.6,
-                          ),
+                // 2. Scrollable Dashboard body sliding cleanly up to the header
+                Expanded(
+                  child: SafeArea(
+                    top: false,
+                    child: RefreshIndicator(
+                      color: AppColors.primary,
+                      onRefresh: () => _refreshDashboard(ref),
+                      child: SingleChildScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.xs,
+                          AppSpacing.md,
+                          AppSpacing.md,
                         ),
-                        Text(
-                          'Recent Shipping',
-                          style: AppTypography.headlineMedium.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    InkWell(
-                      onTap: () => context.go('/assignments'),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              'Lihat Semua',
-                              style: AppTypography.bodyMedium.copyWith(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
+                            // Showcase space for the hero illustration before the floating card
+                            const SizedBox(height: 156),
+
+                            // Pure White Elevated Hero Card overlapping the hero fade
+                            DashboardActiveTaskCard(
+                              assignment: activeAssignment,
+                            ),
+
+                            const SizedBox(height: AppSpacing.sm),
+
+                            OutlinedButton(
+                              onPressed: () {
+                                showModalBottomSheet<void>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.white,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(24),
+                                    ),
+                                  ),
+                                  builder: (ctx) {
+                                    Future.delayed(
+                                      const Duration(milliseconds: 2500),
+                                      () {
+                                        if (ctx.mounted) {
+                                          Navigator.of(ctx).pop();
+                                        }
+                                      },
+                                    );
+                                    return SafeArea(
+                                      child: SizedBox(
+                                        width: double.infinity,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            24,
+                                            12,
+                                            24,
+                                            24,
+                                          ),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 40,
+                                                height: 4,
+                                                decoration: BoxDecoration(
+                                                  color: const Color(
+                                                    0xFFE2E8F0,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        999,
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 16),
+                                              Lottie.asset(
+                                                'assets/lootie/Success.json',
+                                                width: 220,
+                                                height: 220,
+                                                repeat: false,
+                                              ),
+                                              const SizedBox(height: 12),
+                                              const Text(
+                                                'Laporan Armada Selesai!',
+                                                style: TextStyle(
+                                                  fontSize: 18,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                              const SizedBox(height: 12),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                              child: const Text('Test Animasi Lottie'),
+                            ),
+
+                            const SizedBox(height: AppSpacing.md),
+
+                            // Clean KPI Summary Card
+                            summaryAsync.when(
+                              data: (summary) => DashboardSummaryCard(
+                                summary: summary,
+                                onTap: () => context.go('/assignments'),
+                              ),
+                              loading: () => const Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpacing.md,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Memuat ringkasan...',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              error: (err, _) => Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                padding: AppSpacing.paddingSm,
+                                child: GtdErrorState(
+                                  title: ErrorConstants.resolveError(err).title,
+                                  message: ErrorConstants.resolveError(
+                                    err,
+                                  ).message,
+                                  onRetry: () => _refreshDashboard(ref),
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 2),
-                            const Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: AppColors.primary,
+
+                            const SizedBox(height: AppSpacing.md),
+
+                            // Recent Assignments (`#F5F6F8` soft pill items on pure white)
+                            activitiesAsync.when(
+                              data: (activities) => DashboardRecentTasksCard(
+                                activities: activities,
+                                onSeeAllTap: () => context.go('/assignments'),
+                              ),
+                              loading: () => const Padding(
+                                padding: AppSpacing.paddingMd,
+                                child: Center(
+                                  child: GtdLoading(
+                                    message: 'Memuat penugasan...',
+                                  ),
+                                ),
+                              ),
+                              error: (err, _) => GtdErrorState(
+                                title: ErrorConstants.resolveError(err).title,
+                                message: ErrorConstants.resolveError(
+                                  err,
+                                ).message,
+                                onRetry: () => _refreshDashboard(ref),
+                              ),
                             ),
+
+                            const SizedBox(height: AppSpacing.lg),
                           ],
                         ),
                       ),
                     ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                activitiesAsync.when(
-                  data: (activities) =>
-                      DashboardRecentTasksCard(activities: activities),
-                  loading: () => const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Center(
-                      child: GtdLoading(message: 'Memuat penugasan...'),
-                    ),
-                  ),
-                  error: (err, _) => GtdErrorState(
-                    title: 'Gagal Memuat Penugasan',
-                    message: err.toString(),
-                    onRetry: () => ref.invalidate(recentActivitiesProvider),
                   ),
                 ),
-
-                const SizedBox(height: AppSpacing.xl),
               ],
             ),
-          ),
+          ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: AppTypography.labelSmall.copyWith(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        color: AppColors.textSecondary,
-        letterSpacing: 0.6,
       ),
     );
   }

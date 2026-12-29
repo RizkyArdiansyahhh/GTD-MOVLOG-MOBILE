@@ -14,6 +14,8 @@ class GtdStatusBadge extends StatelessWidget {
     this.label,
     this.backgroundColor,
     this.textColor,
+    this.borderColor,
+    this.dotColor,
     this.fontSize,
     this.padding,
     this.showDot = true,
@@ -30,6 +32,12 @@ class GtdStatusBadge extends StatelessWidget {
 
   /// Custom text color override
   final Color? textColor;
+
+  /// Optional subtle border color
+  final Color? borderColor;
+
+  /// Optional indicator dot color override
+  final Color? dotColor;
 
   /// Custom font size (defaults to 12 if null)
   final double? fontSize;
@@ -56,6 +64,7 @@ class GtdStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: effectiveBgColor,
         borderRadius: AppRadius.borderPill,
+        border: borderColor != null ? Border.all(color: borderColor!, width: 1) : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -65,7 +74,7 @@ class GtdStatusBadge extends StatelessWidget {
               width: 6,
               height: 6,
               decoration: BoxDecoration(
-                color: effectiveFgColor,
+                color: dotColor ?? effectiveFgColor,
                 shape: BoxShape.circle,
               ),
             ),

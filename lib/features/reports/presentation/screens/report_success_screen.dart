@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_button.dart';
 import '../../../../shared/widgets/gtd_card.dart';
 
-/// Screen displayed upon successful activity report submission matching prototype.
+/// Screen displayed upon successful activity report submission.
 class ReportSuccessScreen extends StatelessWidget {
   const ReportSuccessScreen({
     super.key,
@@ -37,20 +38,13 @@ class ReportSuccessScreen extends StatelessWidget {
                       const Spacer(),
 
                       // Top Green Checkmark Badge
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: AppColors.statusSuccess.withValues(
-                            alpha: 0.15,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          color: AppColors.statusSuccess,
-                          size: 36,
-                        ),
+                      const GtdIconBadge(
+                        icon: AppIcons.check,
+                        color: AppColors.statusSuccessDark,
+                        backgroundColor: AppColors.statusSuccessSoft,
+                        size: 68,
+                        iconSize: 36,
+                        borderRadius: 20,
                       ),
 
                       const SizedBox(height: AppSpacing.md),
@@ -68,7 +62,7 @@ class ReportSuccessScreen extends StatelessWidget {
 
                       const SizedBox(height: AppSpacing.xs),
 
-                      // Subtitle matching prototype text
+                      // Subtitle
                       Text(
                         'Terima kasih atas kontribusi Anda. Data telah tercatat dengan aman di sistem pusat.',
                         textAlign: TextAlign.center,
@@ -88,14 +82,13 @@ class ReportSuccessScreen extends StatelessWidget {
                           children: [
                             Text(
                               'RINGKASAN LAPORAN',
-                              style: AppTypography.labelSmall.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.5,
-                              ),
+                              style: AppTypography.overline,
                             ),
                             const SizedBox(height: AppSpacing.sm),
-                            const Divider(height: 1, color: AppColors.border),
+                            const Divider(
+                              height: 1,
+                              color: AppColors.borderSubtle,
+                            ),
                             const SizedBox(height: AppSpacing.sm),
                             _buildSummaryRow(
                               'TIPE LAPORAN',
@@ -105,13 +98,13 @@ class ReportSuccessScreen extends StatelessWidget {
                             _buildSummaryRow(
                               'LOKASI',
                               'Pelabuhan Tanjung Priok, Dermaga 12',
-                              icon: Icons.location_on_outlined,
+                              icon: AppIcons.location,
                             ),
                             const SizedBox(height: AppSpacing.sm),
                             _buildSummaryRow(
                               'WAKTU TERKIRIM',
                               '19 Jun 2024, 12:26 WIB',
-                              icon: Icons.access_time_rounded,
+                              icon: AppIcons.clock,
                             ),
                           ],
                         ),
@@ -169,8 +162,7 @@ class ReportSuccessScreen extends StatelessWidget {
             Expanded(
               child: Text(
                 value,
-                style: AppTypography.bodyMedium.copyWith(
-                  fontWeight: FontWeight.w700,
+                style: AppTypography.titleSmall.copyWith(
                   fontSize: 13,
                   color: AppColors.primary,
                 ),

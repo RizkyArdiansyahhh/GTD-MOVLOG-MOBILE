@@ -21,7 +21,10 @@ abstract class AssignmentRepository {
   });
 
   /// Pulls latest sessions from server and selectively merges into local cache without overwriting dirty data.
-  Future<void> refreshAssignments();
+
+  /// When [pruneStaleSessions] is true and all paginated pages from the server complete,
+  /// clean local sessions absent from the server response are removed.
+  Future<void> refreshAssignments({bool pruneStaleSessions = false});
 
   /// Pulls single session details and checkpoints from server and selectively merges into local cache.
   Future<void> refreshAssignmentById(String id);

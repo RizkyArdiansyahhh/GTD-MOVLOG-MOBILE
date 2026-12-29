@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -44,7 +45,7 @@ class ReportCameraScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: const [
                       Icon(
-                        Icons.directions_boat_rounded,
+                        AppIcons.ship,
                         size: 140,
                         color: AppColors.surface,
                       ),
@@ -86,7 +87,7 @@ class ReportCameraScreen extends StatelessWidget {
                         ),
                         child: IconButton(
                           icon: const Icon(
-                            Icons.arrow_back_rounded,
+                            AppIcons.arrowBack,
                             color: AppColors.surface,
                           ),
                           onPressed: () => context.pop(),
@@ -122,7 +123,7 @@ class ReportCameraScreen extends StatelessWidget {
                     alignment: Alignment.center,
                     children: [
                       const Icon(
-                        Icons.crop_free_rounded,
+                        AppIcons.cropFree,
                         size: 240,
                         color: AppColors.secondary,
                       ),
@@ -155,9 +156,9 @@ class ReportCameraScreen extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.photo_library_outlined,
+                          AppIcons.gallery,
                           color: AppColors.surface,
-                          size: 24,
+                          size: AppIconSize.action,
                         ),
                       ),
 
@@ -181,9 +182,11 @@ class ReportCameraScreen extends StatelessWidget {
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
-                              Icons.camera_rounded,
+                              AppIcons.camera,
                               color: AppColors.primary,
-                              size: 32,
+                              size: 30,
+                              fill: 1.0,
+                              weight: 500.0,
                             ),
                           ),
                         ),
@@ -200,9 +203,9 @@ class ReportCameraScreen extends StatelessWidget {
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
-                          Icons.flip_camera_ios_outlined,
+                          AppIcons.flipCamera,
                           color: AppColors.surface,
-                          size: 24,
+                          size: AppIconSize.action,
                         ),
                       ),
                     ],

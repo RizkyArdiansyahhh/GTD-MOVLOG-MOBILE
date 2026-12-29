@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_button.dart';
@@ -51,7 +52,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         backgroundColor: AppColors.primary,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          icon: const Icon(AppIcons.arrowBack, color: Colors.white),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -85,7 +86,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     ListTile(
                       leading: const Icon(
-                        Icons.palette_outlined,
+                        AppIcons.palette,
                         color: AppColors.primary,
                       ),
                       title: const Text('Tema Aplikasi'),
@@ -100,7 +101,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     SwitchListTile(
                       secondary: const Icon(
-                        Icons.notifications_active_outlined,
+                        AppIcons.notification,
                         color: AppColors.primary,
                       ),
                       title: const Text('Notifikasi Operasional'),
@@ -141,7 +142,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     ListTile(
                       leading: const Icon(
-                        Icons.info_outline_rounded,
+                        AppIcons.info,
                         color: AppColors.primary,
                       ),
                       title: const Text('Versi Aplikasi'),
@@ -156,7 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(
-                        Icons.domain_rounded,
+                        AppIcons.domain,
                         color: AppColors.primary,
                       ),
                       title: const Text('Tentang GTD Logistics'),
@@ -172,7 +173,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(
-                        Icons.privacy_tip_outlined,
+                        AppIcons.privacyTip,
                         color: AppColors.primary,
                       ),
                       title: const Text('Kebijakan Privasi'),
@@ -188,7 +189,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(height: 1, color: AppColors.border),
                     ListTile(
                       leading: const Icon(
-                        Icons.gavel_outlined,
+                        AppIcons.gavel,
                         color: AppColors.primary,
                       ),
                       title: const Text('Syarat & Ketentuan'),
@@ -221,8 +222,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 label: 'Keluar dari Akun',
                 variant: GtdButtonVariant.outline,
                 icon: const Icon(
-                  Icons.logout_rounded,
-                  size: 18,
+                  AppIcons.logout,
+                  size: AppIconSize.action,
                   color: AppColors.statusError,
                 ),
                 onPressed: () => _handleLogout(context, ref),

@@ -384,6 +384,166 @@ void main() {
         expect(ops.isEmpty, true);
       },
     );
+
+    test(
+      'A6. pruneStaleSessions removes obsolete clean sessions after authoritative pull',
+      () async {
+        await db.shippingSessionsDao.insertSession(
+          const ShippingSessionsTableCompanion(
+            id: Value('sess_obsolete'),
+            assignmentNo: Value('ASN-OLD-999'),
+            cargoName: Value('Besi Tua'),
+            totalQuantity: Value(1000.0),
+            unit: Value('MT'),
+            status: Value('in_progress'),
+            customerName: Value('PT Lama'),
+          ),
+        );
+
+        responseHandler = (options) async {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'message': 'OK',
+              'data': [
+                {
+                  'id': 'sess_1',
+                  'assignment_no': 'ASN-001',
+                  'cargo_name': 'Batubara',
+                  'total_quantity': 50000,
+                  'unit': 'MT',
+                  'status': 'in_progress',
+                },
+              ],
+              'meta': {
+                'current_page': 1,
+                'last_page': 1,
+                'per_page': 50,
+                'total': 1,
+              },
+            }),
+            200,
+            headers: {
+              'content-type': ['application/json'],
+            },
+          );
+        };
+
+        await assignmentRepo.refreshAssignments(pruneStaleSessions: true);
+
+        expect(
+          await db.shippingSessionsDao.getSessionById('sess_1'),
+          isNotNull,
+        );
+        expect(
+          await db.shippingSessionsDao.getSessionById('sess_obsolete'),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'A7. pruneStaleSessions preserves local session with pending local edits or outbox ops',
+      () async {
+        await db.shippingSessionsDao.insertSession(
+          const ShippingSessionsTableCompanion(
+            id: Value('sess_dirty'),
+            assignmentNo: Value('ASN-DIRTY'),
+            cargoName: Value('Pasir'),
+            totalQuantity: Value(500.0),
+            unit: Value('MT'),
+            status: Value('in_progress'),
+            customerName: Value('PT Dirty'),
+          ),
+        );
+        await db.sessionCheckpointsDao.insertCheckpoint(
+          const SessionCheckpointsTableCompanion(
+            id: Value('chk_dirty_1'),
+            shippingSessionId: Value('sess_dirty'),
+            sequence: Value(1),
+            name: Value('Step 1'),
+            status: Value('in_progress'),
+            templateSnapshot: Value('{"fields": []}'),
+            isPendingCompletion: Value(true),
+          ),
+        );
+
+        responseHandler = (options) async {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'message': 'OK',
+              'data': [
+                {
+                  'id': 'sess_1',
+                  'assignment_no': 'ASN-001',
+                  'cargo_name': 'Batubara',
+                  'total_quantity': 50000,
+                  'unit': 'MT',
+                  'status': 'in_progress',
+                },
+              ],
+              'meta': {
+                'current_page': 1,
+                'last_page': 1,
+                'per_page': 50,
+                'total': 1,
+              },
+            }),
+            200,
+            headers: {
+              'content-type': ['application/json'],
+            },
+          );
+        };
+
+        await assignmentRepo.refreshAssignments(pruneStaleSessions: true);
+
+        expect(
+          await db.shippingSessionsDao.getSessionById('sess_dirty'),
+          isNotNull,
+        );
+      },
+    );
+
+    test(
+      'A8. pruneStaleSessions skips pruning if response lacks authoritative pagination metadata',
+      () async {
+        responseHandler = (options) async {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'success': true,
+              'message': 'OK',
+              'data': [
+                {
+                  'id': 'sess_partial_only',
+                  'assignment_no': 'ASN-PARTIAL',
+                  'cargo_name': 'Semen',
+                  'total_quantity': 300,
+                  'unit': 'MT',
+                  'status': 'in_progress',
+                },
+              ],
+            }),
+            200,
+            headers: {
+              'content-type': ['application/json'],
+            },
+          );
+        };
+
+        await assignmentRepo.refreshAssignments(pruneStaleSessions: true);
+
+        expect(
+          await db.shippingSessionsDao.getSessionById('sess_1'),
+          isNotNull,
+        );
+        expect(
+          await db.shippingSessionsDao.getSessionById('sess_partial_only'),
+          isNotNull,
+        );
+      },
+    );
   });
 
   group('B. Checkpoint Refresh', () {

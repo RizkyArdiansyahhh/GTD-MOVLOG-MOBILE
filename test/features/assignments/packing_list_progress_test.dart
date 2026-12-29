@@ -10,6 +10,7 @@ import 'package:gtd_mobile_app/features/assignments/presentation/widgets/add_mov
 import 'package:gtd_mobile_app/features/assignments/presentation/widgets/packing_list_progress_card.dart';
 import 'package:gtd_mobile_app/features/master_data/data/repositories/mock_master_data_repository.dart';
 import 'package:gtd_mobile_app/features/master_data/presentation/providers/master_data_providers.dart';
+import 'package:gtd_mobile_app/features/reports/data/repositories/mock_report_repository.dart';
 import 'package:gtd_mobile_app/features/reports/domain/entities/packing_list_item.dart';
 import 'package:gtd_mobile_app/features/reports/presentation/models/mock_report_task.dart';
 import 'package:gtd_mobile_app/features/reports/presentation/providers/report_providers.dart';
@@ -210,7 +211,7 @@ void main() {
         await tester.enterText(find.byType(TextField).last, '500');
         await tester.pump();
 
-        await tester.tap(find.widgetWithText(ElevatedButton, 'TAMBAH TONGKANG'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Tambah Tongkang'));
         await tester.pumpAndSettle();
         expect(submittedAlloc, isNull);
         expect(
@@ -219,7 +220,7 @@ void main() {
         );
 
         // Second tap confirms and submits
-        await tester.tap(find.widgetWithText(ElevatedButton, 'TAMBAH TONGKANG'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Tambah Tongkang'));
         await tester.pumpAndSettle();
         expect(submittedAlloc, 500.0);
         expect(submittedEventId, isNotNull);
@@ -317,6 +318,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              reportRepositoryProvider.overrideWithValue(MockReportRepository()),
               packingListItemsProvider('ses-empty').overrideWith(
                 (ref) async => const <PackingListItem>[],
               ),
@@ -336,8 +338,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('BERAT BERSIH'), findsNothing);
-        expect(find.text('FOTO TIKET TIMBANG'), findsNothing);
+        expect(find.textContaining('Berat Bersih'), findsNothing);
+        expect(find.text('Foto Tiket Timbang'), findsNothing);
         expect(find.textContaining('tidak dapat diselesaikan'), findsNothing);
       },
     );
@@ -354,6 +356,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              reportRepositoryProvider.overrideWithValue(MockReportRepository()),
               packingListItemsProvider('ses-count').overrideWith(
                 (ref) async => const <PackingListItem>[
                   PackingListItem(
@@ -382,8 +385,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('BERAT BERSIH'), findsNothing);
-        expect(find.text('FOTO TIKET TIMBANG'), findsNothing);
+        expect(find.textContaining('Berat Bersih'), findsNothing);
+        expect(find.text('Foto Tiket Timbang'), findsNothing);
       },
     );
 
@@ -399,6 +402,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
+              reportRepositoryProvider.overrideWithValue(MockReportRepository()),
               packingListItemsProvider('ses-bulk').overrideWith(
                 (ref) async => const <PackingListItem>[
                   PackingListItem(
@@ -427,8 +431,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('BERAT BERSIH (MT)'), findsOneWidget);
-        expect(find.text('FOTO TIKET TIMBANG'), findsOneWidget);
+        expect(
+          find.textContaining(RegExp(r'Berat Bersih \(MT\)', caseSensitive: false)),
+          findsOneWidget,
+        );
+        expect(find.text('Foto Tiket Timbang'), findsOneWidget);
       },
     );
   });

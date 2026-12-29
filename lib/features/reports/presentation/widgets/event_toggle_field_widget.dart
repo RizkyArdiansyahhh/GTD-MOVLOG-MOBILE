@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
+import '../../../../core/services/location_service.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -36,6 +38,7 @@ class EventToggleFieldWidget extends StatefulWidget {
 class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
   bool _isConfirmed = false;
   bool _isPendingGps = false;
+  bool _isFetchingGps = false;
   double? _latitude;
   double? _longitude;
   DateTime? _eventAt;
@@ -80,17 +83,22 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
           }
           final hasGps = _latitude != null && _longitude != null;
           _isConfirmed =
-              (decoded['checked'] == true || decoded['status'] == 'confirmed') &&
-                  hasGps;
+              (decoded['checked'] == true ||
+                  decoded['status'] == 'confirmed') &&
+              hasGps;
           _isPendingGps =
-              (decoded['checked'] == true || decoded['status'] == 'pending_gps') &&
-                  !hasGps;
+              (decoded['checked'] == true ||
+                  decoded['status'] == 'pending_gps') &&
+              !hasGps;
           return;
         }
       } catch (_) {}
       final lower = val.toLowerCase();
       final wantsConfirm =
-          lower == 'true' || lower == '1' || lower == 'confirmed' || lower == 'ya';
+          lower == 'true' ||
+          lower == '1' ||
+          lower == 'confirmed' ||
+          lower == 'ya';
       if (wantsConfirm) {
         if (widget.currentLatitude != null && widget.currentLongitude != null) {
           _latitude = widget.currentLatitude;
@@ -117,8 +125,8 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
     }
   }
 
-  void _toggle(bool value) {
-    if (!widget.enabled) return;
+  Future<void> _toggle(bool value) async {
+    if (!widget.enabled || _isFetchingGps) return;
 
     if (!value) {
       setState(() {
@@ -132,27 +140,38 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
       return;
     }
 
-    final activeLat = _latitude ?? widget.currentLatitude;
-    final activeLng = _longitude ?? widget.currentLongitude;
+    var activeLat = _latitude ?? widget.currentLatitude;
+    var activeLng = _longitude ?? widget.currentLongitude;
 
     if (activeLat == null || activeLng == null) {
-      setState(() {
-        _isConfirmed = false;
-        _isPendingGps = true;
-      });
-      _notifyChange();
+      setState(() => _isFetchingGps = true);
+      final result = await LocationService.getCurrentCoordinates();
+      if (!mounted) return;
+      setState(() => _isFetchingGps = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Koordinat GPS belum tersedia. Nyalakan GPS perangkat untuk mengonfirmasi event.',
+      if (result.hasCoordinates) {
+        activeLat = result.latitude;
+        activeLng = result.longitude;
+      } else {
+        setState(() {
+          _isConfirmed = false;
+          _isPendingGps = true;
+        });
+        _notifyChange();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.errorMessage ??
+                  'Koordinat GPS belum tersedia. Nyalakan GPS perangkat untuk mengonfirmasi event.',
+            ),
+            backgroundColor: AppColors.statusPending,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 3),
           ),
-          backgroundColor: AppColors.statusPending,
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 3),
-        ),
-      );
-      return;
+        );
+        return;
+      }
     }
 
     setState(() {
@@ -166,13 +185,27 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
     _notifyChange();
   }
 
-  void _refreshGps() {
-    if (!widget.enabled) return;
+  Future<void> _refreshGps() async {
+    if (!widget.enabled || _isFetchingGps) return;
 
-    if (widget.currentLatitude != null && widget.currentLongitude != null) {
+    double? nextLat = widget.currentLatitude;
+    double? nextLng = widget.currentLongitude;
+    String? errorMsg;
+
+    if (nextLat == null || nextLng == null) {
+      setState(() => _isFetchingGps = true);
+      final result = await LocationService.getCurrentCoordinates();
+      if (!mounted) return;
+      setState(() => _isFetchingGps = false);
+      nextLat = result.latitude;
+      nextLng = result.longitude;
+      errorMsg = result.errorMessage;
+    }
+
+    if (nextLat != null && nextLng != null) {
       setState(() {
-        _latitude = widget.currentLatitude;
-        _longitude = widget.currentLongitude;
+        _latitude = nextLat;
+        _longitude = nextLng;
         _eventAt = DateTime.now();
         _isConfirmed = true;
         _isPendingGps = false;
@@ -188,8 +221,11 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal memperbarui GPS: Sinyal lokasi perangkat belum ditemukan.'),
+        SnackBar(
+          content: Text(
+            errorMsg ??
+                'Gagal memperbarui GPS: Sinyal lokasi perangkat belum ditemukan.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -216,15 +252,11 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: _isConfirmed
-            ? AppColors.primary.withValues(alpha: 0.04)
-            : Colors.white,
-        borderRadius: AppRadius.borderMd,
+        color: Colors.white,
+        borderRadius: AppRadius.borderCard,
         border: Border.all(
-          color: _isConfirmed
-              ? AppColors.primary.withValues(alpha: 0.4)
-              : const Color(0xFFCBD5E1),
-          width: 1.2,
+          color: _isConfirmed ? AppColors.primary : AppColors.border,
+          width: _isConfirmed ? 1.3 : 1.0,
         ),
       ),
       child: Column(
@@ -232,110 +264,133 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: _isConfirmed
-                      ? AppColors.primary.withValues(alpha: 0.12)
-                      : (_isPendingGps
-                          ? AppColors.statusPending.withValues(alpha: 0.12)
-                          : const Color(0xFFF1F5F9)),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  _isConfirmed
-                      ? Icons.check_circle_rounded
-                      : (_isPendingGps
-                          ? Icons.warning_amber_rounded
-                          : Icons.radio_button_unchecked_rounded),
-                  color: _isConfirmed
-                      ? AppColors.primary
-                      : (_isPendingGps
-                          ? AppColors.statusPending
-                          : const Color(0xFF94A3B8)),
-                  size: 20,
-                ),
+              GtdIconBadge(
+                icon: _isConfirmed
+                    ? AppIcons.checkCircle
+                    : (_isPendingGps
+                          ? AppIcons.warning
+                          : AppIcons.radioUnchecked),
+                color: _isConfirmed
+                    ? AppColors.primary
+                    : (_isPendingGps
+                          ? AppColors.statusWarning
+                          : AppColors.textMuted),
+                backgroundColor: _isConfirmed
+                    ? AppColors.primary.withValues(alpha: 0.12)
+                    : (_isPendingGps
+                          ? AppColors.statusWarningSoft
+                          : AppColors.surfaceSubtle),
+                size: 38,
+                iconSize: AppIconSize.form,
+                borderRadius: 11,
+                filled: _isConfirmed,
               ),
-              const SizedBox(width: AppSpacing.sm),
+              const SizedBox(width: AppSpacing.sm2),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       widget.label,
-                      style: AppTypography.bodyMedium.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        fontSize: 13.5,
-                      ),
+                      style: AppTypography.titleSmall.copyWith(fontSize: 13.5),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      _isConfirmed
-                          ? 'Terkonfirmasi dengan GPS'
-                          : (_isPendingGps
-                              ? 'GPS tidak tersedia (Pending)'
-                              : 'Belum dikonfirmasi'),
-                      style: TextStyle(
+                      _isFetchingGps
+                          ? 'Mengambil lokasi GPS...'
+                          : (_isConfirmed
+                                ? 'Terkonfirmasi dengan GPS'
+                                : (_isPendingGps
+                                      ? 'GPS tidak tersedia (Pending)'
+                                      : 'Belum dikonfirmasi')),
+                      style: AppTypography.bodySmall.copyWith(
                         fontSize: 11,
                         color: _isConfirmed
                             ? AppColors.primary
                             : (_isPendingGps
-                                ? AppColors.statusPending
-                                : AppColors.textSecondary),
-                        fontWeight:
-                            _isConfirmed || _isPendingGps ? FontWeight.w600 : FontWeight.normal,
+                                  ? AppColors.statusWarning
+                                  : AppColors.textSecondary),
+                        fontWeight: _isConfirmed || _isPendingGps
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
                     ),
                   ],
                 ),
               ),
-              Switch.adaptive(
-                value: _isConfirmed,
-                onChanged: widget.enabled ? _toggle : null,
-                activeColor: AppColors.primary,
-              ),
+              if (_isFetchingGps)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                )
+              else
+                Switch.adaptive(
+                  value: _isConfirmed,
+                  onChanged: widget.enabled ? _toggle : null,
+                  activeColor: AppColors.primary,
+                ),
             ],
           ),
           if (_isConfirmed) ...[
             const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: Colors.white,
                 borderRadius: AppRadius.borderSm,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
                   const Icon(
-                    Icons.location_on_rounded,
-                    size: 14,
-                    color: AppColors.statusSuccess,
+                    AppIcons.location,
+                    size: 15,
+                    color: AppColors.primary,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'GPS: ${_latitude?.toStringAsFixed(4) ?? "-"}, ${_longitude?.toStringAsFixed(4) ?? "-"}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF334155),
+                      '${_latitude?.toStringAsFixed(5) ?? "-"}, ${_longitude?.toStringAsFixed(5) ?? "-"}',
+                      style: AppTypography.labelSmall.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                   InkWell(
+                    borderRadius: BorderRadius.circular(6),
                     onTap: _refreshGps,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      child: Text(
-                        'Refresh',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.primary,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.refresh_rounded,
+                            size: 14,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            'Perbarui',
+                            style: AppTypography.labelSmall.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -348,27 +403,27 @@ class _EventToggleFieldWidgetState extends State<EventToggleFieldWidget> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.statusPending.withValues(alpha: 0.1),
+                color: AppColors.statusWarningSoft,
                 borderRadius: AppRadius.borderSm,
                 border: Border.all(
-                  color: AppColors.statusPending.withValues(alpha: 0.4),
+                  color: AppColors.statusWarning.withValues(alpha: 0.35),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
-                    Icons.location_off_rounded,
+                  const Icon(
+                    AppIcons.locationOff,
                     size: 14,
-                    color: AppColors.statusPending,
+                    color: AppColors.statusWarning,
                   ),
-                  SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Expanded(
                     child: Text(
                       'Lokasi GPS wajib aktif untuk konfirmasi event.',
-                      style: TextStyle(
+                      style: AppTypography.labelSmall.copyWith(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFB45309),
+                        color: AppColors.statusWarning,
                       ),
                     ),
                   ),

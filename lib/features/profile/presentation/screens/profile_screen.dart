@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../shared/widgets/gtd_error_state.dart';
@@ -53,19 +55,21 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: 16),
                 ListTile(
                   leading: const Icon(
-                    Icons.light_mode_outlined,
+                    AppIcons.lightMode,
                     color: AppColors.primary,
                   ),
                   title: const Text('Light Mode (Default)'),
                   trailing: const Icon(
-                    Icons.check_circle_rounded,
+                    AppIcons.success,
                     color: AppColors.primary,
+                    fill: 1.0,
+                    weight: 500.0,
                   ),
                   onTap: () => Navigator.pop(context),
                 ),
                 ListTile(
                   leading: const Icon(
-                    Icons.dark_mode_outlined,
+                    AppIcons.darkMode,
                     color: AppColors.textSecondary,
                   ),
                   title: const Text('Dark Mode (Segera Hadir)'),
@@ -83,7 +87,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 ListTile(
                   leading: const Icon(
-                    Icons.settings_system_daydream_outlined,
+                    AppIcons.contrast,
                     color: AppColors.textSecondary,
                   ),
                   title: const Text('Ikuti Sistem Perangkat'),
@@ -102,17 +106,19 @@ class ProfileScreen extends ConsumerWidget {
     final profileAsync = ref.watch(profileProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.white,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.white,
+        foregroundColor: AppColors.textPrimary,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: true,
         title: Text(
           'Profile',
           style: AppTypography.headlineMedium.copyWith(
             color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            fontSize: 16,
           ),
         ),
       ),
@@ -140,22 +146,22 @@ class ProfileScreen extends ConsumerWidget {
                     sectionTitle: 'Account',
                     items: [
                       ProfileMenuItem(
-                        icon: Icons.person_outline_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedUser,
                         title: 'Manage Profile',
                         onTap: () => context.push('/profile/manage'),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.lock_outline_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedLockPassword,
                         title: 'Password & Security',
                         onTap: () => context.push('/profile/security'),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.notifications_none_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedNotification01,
                         title: 'Notifications',
                         onTap: () => context.push('/profile/notifications'),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.translate_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedLanguageCircle,
                         title: 'Language',
                         trailingValue: 'Indonesia',
                         onTap: () => context.push('/profile/language'),
@@ -170,18 +176,18 @@ class ProfileScreen extends ConsumerWidget {
                     sectionTitle: 'Preferences',
                     items: [
                       ProfileMenuItem(
-                        icon: Icons.info_outline_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedInformationCircle,
                         title: 'About Us',
                         onTap: () => context.push('/profile/about'),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.contrast_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedSun01,
                         title: 'Theme',
                         trailingValue: 'Light',
                         onTap: () => _showThemeSelectionSheet(context),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.assignment_outlined,
+                        hugeIcon: HugeIcons.strokeRoundedClipboard,
                         title: 'Operational Assignments',
                         onTap: () => context.go('/assignments'),
                       ),
@@ -195,12 +201,12 @@ class ProfileScreen extends ConsumerWidget {
                     sectionTitle: 'Support',
                     items: [
                       ProfileMenuItem(
-                        icon: Icons.help_outline_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedHelpCircle,
                         title: 'Help Center',
                         onTap: () => context.push('/profile/help'),
                       ),
                       ProfileMenuItem(
-                        icon: Icons.logout_rounded,
+                        hugeIcon: HugeIcons.strokeRoundedLogout01,
                         title: 'Logout',
                         isDestructive: true,
                         onTap: () => _handleLogout(context, ref),
@@ -247,7 +253,10 @@ class ProfileScreen extends ConsumerWidget {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: () => _handleLogout(context, ref),
-                      icon: const Icon(Icons.logout_rounded, color: AppColors.statusError),
+                      icon: const Icon(
+                        AppIcons.logout,
+                        color: AppColors.statusError,
+                      ),
                       label: const Text(
                         'Logout / Keluar',
                         style: TextStyle(

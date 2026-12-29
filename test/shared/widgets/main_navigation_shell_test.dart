@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gtd_mobile_app/core/theme/app_icons.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/assignments/presentation/screens/assignment_list_screen.dart';
 import 'package:gtd_mobile_app/features/profile/presentation/screens/profile_screen.dart';
@@ -30,17 +31,46 @@ Widget _wrapWithApp(Widget widget) {
 void main() {
   group('MainNavigationShell & GtdBottomNavBar Widget Tests', () {
     testWidgets(
-      'Renders bottom navigation bar with 3 tabs and defaults to Home / Dashboard',
+      'Renders bottom navigation bar with 3 Online-Only tabs and defaults to Home / Dashboard',
       (WidgetTester tester) async {
         await tester.pumpWidget(_wrapWithApp(const MainNavigationShell()));
 
         // Verify GtdBottomNavBar renders
         expect(find.byType(GtdBottomNavBar), findsOneWidget);
 
-        // Verify 3 icons render
-        expect(find.byIcon(Icons.home_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.view_in_ar_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+        // Verify 3 icons and labels render without Sync tab
+        expect(
+          find.descendant(
+            of: find.byType(GtdBottomNavBar),
+            matching: find.byIcon(AppIcons.home),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GtdBottomNavBar),
+            matching: find.byIcon(AppIcons.tasks),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GtdBottomNavBar),
+            matching: find.byIcon(AppIcons.sync),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(GtdBottomNavBar),
+            matching: find.byIcon(AppIcons.profile),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Tugas'), findsWidgets);
+        expect(find.text('Sinkronisasi'), findsNothing);
+        expect(find.text('Profil'), findsOneWidget);
 
         // Advance mock timer
         await tester.pump(const Duration(milliseconds: 650));
@@ -48,7 +78,7 @@ void main() {
       },
     );
 
-    testWidgets('Switches to Shipments tab on second icon tap', (
+    testWidgets('Switches to Tugas / Shipments tab on second icon tap', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(_wrapWithApp(const MainNavigationShell()));
@@ -57,8 +87,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pumpAndSettle();
 
-      // Tap Shipments tab (index 1)
-      await tester.tap(find.byIcon(Icons.view_in_ar_outlined));
+      // Tap Tugas tab (index 1)
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GtdBottomNavBar),
+          matching: find.byIcon(AppIcons.tasks),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Verify AssignmentListScreen renders
@@ -76,7 +111,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Profile tab (index 2)
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GtdBottomNavBar),
+          matching: find.byIcon(AppIcons.profile),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pumpAndSettle();
 

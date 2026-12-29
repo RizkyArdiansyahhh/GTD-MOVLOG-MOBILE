@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gtd_mobile_app/core/constants/error_constants.dart';
 import 'package:gtd_mobile_app/core/theme/app_theme.dart';
 import 'package:gtd_mobile_app/features/assignments/data/repositories/mock_assignment_repository.dart';
 import 'package:gtd_mobile_app/features/assignments/domain/entities/assignment.dart';
@@ -114,7 +115,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(GtdErrorState), findsOneWidget);
-      expect(find.text('Gagal Memuat Assignment'), findsOneWidget);
+      expect(find.text(ErrorConstants.networkUnavailableTitle), findsOneWidget);
 
       // Tap retry button
       await tester.tap(find.text('Try Again').first);
