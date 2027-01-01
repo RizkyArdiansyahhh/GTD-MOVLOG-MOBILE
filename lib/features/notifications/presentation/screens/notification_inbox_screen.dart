@@ -327,6 +327,8 @@ class _CleanNotificationRow extends StatelessWidget {
     switch (category) {
       case NotificationCategory.assigned:
         return Icons.assignment_outlined;
+      case NotificationCategory.unassigned:
+        return Icons.person_remove_outlined;
       case NotificationCategory.updated:
         return Icons.local_shipping_outlined;
       case NotificationCategory.completed:

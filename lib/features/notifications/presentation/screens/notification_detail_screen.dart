@@ -111,7 +111,10 @@ class _NotificationDetailScreenState
       );
     }
 
+    final isUnassigned =
+        notification.category == NotificationCategory.unassigned;
     final canOpenAssignment =
+        !isUnassigned &&
         NotificationDeepLinkResolver.canOpenAssignmentDetail(userRoles);
     final sessionId = notification.shippingSessionId;
     final hasSession = sessionId != null && sessionId.isNotEmpty;

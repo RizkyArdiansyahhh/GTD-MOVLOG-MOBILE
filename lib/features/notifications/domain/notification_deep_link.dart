@@ -29,6 +29,7 @@ class NotificationDeepLinkResolver {
   /// Resolves the target route for a notification payload.
   ///
   /// Rules:
+  /// - `SESSION_UNASSIGNED` → `/notifications` (even when `shipping_session_id` is populated).
   /// - Customer or roles without assignment detail screen → `/notifications`.
   /// - Missing `shipping_session_id` → `/notifications`.
   /// - Valid `shipping_session_id` → `/assignments/{shipping_session_id}`
@@ -39,12 +40,14 @@ class NotificationDeepLinkResolver {
     required List<String> userRoles,
     required bool isAuthenticated,
   }) {
+    final isUnassigned =
+        payload.eventCode?.trim().toUpperCase() == 'SESSION_UNASSIGNED';
     final sessionId = payload.shippingSessionId?.trim();
     String target;
 
     if (!isAuthenticated) {
       // Preserve intended session route when unauthenticated; role check runs again after login.
-      if (sessionId != null && sessionId.isNotEmpty) {
+      if (!isUnassigned && sessionId != null && sessionId.isNotEmpty) {
         target = _buildAssignmentRoute(sessionId, payload.checkpointSequence);
       } else {
         target = '/notifications';
@@ -52,7 +55,8 @@ class NotificationDeepLinkResolver {
       return '/login?redirect=${Uri.encodeComponent(target)}';
     }
 
-    if (!canOpenAssignmentDetail(userRoles) ||
+    if (isUnassigned ||
+        !canOpenAssignmentDetail(userRoles) ||
         sessionId == null ||
         sessionId.isEmpty) {
       return '/notifications';

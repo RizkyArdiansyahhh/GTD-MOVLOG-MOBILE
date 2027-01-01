@@ -337,6 +337,65 @@ void main() {
         '/notifications',
       );
     });
+
+    test(
+      'routes SESSION_UNASSIGNED to /notifications even when shipping_session_id and step are populated',
+      () {
+        const payload = PushPayload(
+          notificationId: 'notif-unassigned-1',
+          eventCode: 'SESSION_UNASSIGNED',
+          shippingSessionId: '42',
+          sessionCheckpointId: '88',
+          checkpointSequence: 2,
+          assignmentNo: 'LTR-2C-001',
+        );
+
+        expect(
+          NotificationDeepLinkResolver.resolveRoute(
+            payload: payload,
+            userRoles: const ['field-worker'],
+            isAuthenticated: true,
+          ),
+          '/notifications',
+        );
+
+        expect(
+          NotificationDeepLinkResolver.resolveRoute(
+            payload: PushPayload.fromDataMap({
+              'event_code': ' session_unassigned ',
+              'shipping_session_id': '42',
+              'checkpoint_sequence': '2',
+            }),
+            userRoles: const ['supervisor'],
+            isAuthenticated: true,
+          ),
+          '/notifications',
+        );
+
+        // Unauthenticated tap preserves /notifications redirect, not /assignments/...
+        expect(
+          NotificationDeepLinkResolver.resolveRoute(
+            payload: payload,
+            userRoles: const [],
+            isAuthenticated: false,
+          ),
+          '/login?redirect=%2Fnotifications',
+        );
+
+        // AppNotification classifies SESSION_UNASSIGNED as unassigned (not assigned)
+        final notif = AppNotification.fromJson({
+          'id': 'n-u1',
+          'event_code': 'SESSION_UNASSIGNED',
+          'type': 'session_unassigned',
+          'title': 'Penugasan Anda pada sesi #LTR-2C-001 telah dicabut.',
+          'shipping_session_id': '42',
+          'url': null,
+        });
+        expect(notif.category, NotificationCategory.unassigned);
+        expect(notif.shortHeading, 'Penugasan Dicabut');
+        expect(notif.url, isNull);
+      },
+    );
   });
 
   group('PushNotificationService with fake gateways', () {

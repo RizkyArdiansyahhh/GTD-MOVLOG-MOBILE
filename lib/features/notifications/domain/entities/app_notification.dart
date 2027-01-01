@@ -1,5 +1,12 @@
 /// Semantic category for visual presentation of a notification.
-enum NotificationCategory { assigned, updated, completed, created, general }
+enum NotificationCategory {
+  assigned,
+  unassigned,
+  updated,
+  completed,
+  created,
+  general,
+}
 
 /// Domain entity representing an in-app notification returned by `/api/v1/notifications`.
 class AppNotification {
@@ -38,6 +45,8 @@ class AppNotification {
     switch (eventCode?.toUpperCase()) {
       case 'SESSION_ASSIGNED':
         return NotificationCategory.assigned;
+      case 'SESSION_UNASSIGNED':
+        return NotificationCategory.unassigned;
       case 'SESSION_UPDATED':
         return NotificationCategory.updated;
       case 'SESSION_COMPLETED':
@@ -47,6 +56,9 @@ class AppNotification {
     }
 
     final lowerType = type.toLowerCase();
+    if (lowerType.contains('unassigned')) {
+      return NotificationCategory.unassigned;
+    }
     if (lowerType.contains('assigned')) return NotificationCategory.assigned;
     if (lowerType.contains('shipment_completed') ||
         lowerType == 'session_completed') {
@@ -64,6 +76,8 @@ class AppNotification {
     switch (category) {
       case NotificationCategory.assigned:
         return 'Penugasan Baru';
+      case NotificationCategory.unassigned:
+        return 'Penugasan Dicabut';
       case NotificationCategory.updated:
         return 'Pembaruan Tahap';
       case NotificationCategory.completed:
